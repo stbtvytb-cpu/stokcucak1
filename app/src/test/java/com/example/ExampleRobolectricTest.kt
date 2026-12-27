@@ -1,0 +1,478 @@
+package com.example
+
+import android.content.Context
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import com.example.data.AppSettings
+import com.example.data.LocalExpenseEntity
+import com.example.data.LocalOfflineRepository
+import com.example.data.LocalSaleEntity
+import com.example.data.LocalStockItemEntity
+import com.example.data.LocalStockMovementEntity
+import com.example.data.MovementType
+import com.example.data.SettingsStore
+import com.example.data.StokKuDatabase
+import com.example.data.StqBackupCodec
+import com.example.data.ThemeMode
+import com.example.ui.screens.CalendarDayKey
+import com.example.ui.screens.dayKeyRangeMillis
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import java.util.Calendar
+import java.util.TimeZone
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36])
+class ExampleRobolectricTest {
+
+  @Test
+  fun `read string from context`() {
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    val appName = context.getString(R.string.app_name)
+    assertTrue("Expected non-blank app_name", appName.isNotBlank())
+  }
+
+  @Test
+  fun `SettingsStore persists Fluent Design toggle independently per theme mode`() {
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    val store = SettingsStore(context)
+
+    store.setThemeMode(ThemeMode.LIGHT)
+    store.setFluentDesign(ThemeMode.LIGHT, true)
+    store.setFluentDesign(ThemeMode.GRADIENT, true)
+    store.setFluentDesign(ThemeMode.DARK, false)
+    store.setFluentDesign(ThemeMode.IMAGE, false)
+
+    assertTrue(store.settings.value.isFluentDesignActive)
+
+    store.setThemeMode(ThemeMode.DARK)
+    assertFalse(store.settings.value.isFluentDesignActive)
+
+    store.setThemeMode(ThemeMode.GRADIENT)
+    assertTrue(store.settings.value.isFluentDesignActive)
+
+    val reloadedStore = SettingsStore(context)
+    assertTrue(reloadedStore.settings.value.isFluentEnabledFor(ThemeMode.LIGHT))
+    assertFalse(reloadedStore.settings.value.isFluentEnabledFor(ThemeMode.DARK))
+    assertTrue(reloadedStore.settings.value.isFluentEnabledFor(ThemeMode.GRADIENT))
+    assertFalse(reloadedStore.settings.value.isFluentEnabledFor(ThemeMode.IMAGE))
+    assertTrue(reloadedStore.settings.value.isFluentDesignActive)
+  }
+
+  @Test
+  fun `clearTransactionsOutsideDay deletes previous-day transactions while preserving stock items`() = runBlocking {
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    val db = Room.inMemoryDatabaseBuilder(context, StokKuDatabase::class.java)
+      .allowMainThreadQueries()
+      .build()
+    try {
+      val dao = db.localInventoryDao()
+      val repository = LocalOfflineRepository(dao)
+
+      val utc = TimeZone.getTimeZone("UTC")
+      val day1Millis = Calendar.getInstance(utc).apply {
+        clear()
+        set(2026, Calendar.DECEMBER, 26, 22, 30, 0)
+      }.timeInMillis
+      val day2Key = CalendarDayKey(2026, Calendar.DECEMBER, 27)
+      val (day2Start, day3Start) = dayKeyRangeMillis(day2Key, utc)
+      val day2Millis = day2Start + 60_000L
+
+      dao.insertItem(
+        LocalStockItemEntity(
+          id = "raw_beras",
+          name = "Beras",
+          sku = "BRS-01",
+          quantity = 12L,
+          extraKg = 7.5,
+          minStock = 3L,
+          price = 300_000L,
+          notes = "",
+          createdAtMillis = day1Millis,
+          updatedAtMillis = day1Millis,
+        )
+      )
+      dao.insertMovement(
+        LocalStockMovementEntity(
+          id = "mov_old",
+          itemId = "raw_beras",
+          itemName = "Beras",
+          type = MovementType.OUT.name,
+          delta = -2L,
+          previousQty = 14L,
+          newQty = 12L,
+          note = "Input sisa stok [-50 kg bahan baku]",
+          createdAtMillis = day1Millis,
+        )
+      )
+      dao.insertMovement(
+        LocalStockMovementEntity(
+          id = "mov_today",
+          itemId = "raw_beras",
+          itemName = "Beras",
+          type = MovementType.IN.name,
+          delta = 1L,
+          previousQty = 11L,
+          newQty = 12L,
+          note = "Restok pagi",
+          createdAtMillis = day2Millis,
+        )
+      )
+      dao.insertSale(
+        LocalSaleEntity(
+          id = "sale_old",
+          itemId = "raw_beras",
+          itemName = "Tepung",
+          quantity = 5L,
+          unitPrice = 18_000L,
+          totalPrice = 90_000L,
+          note = "",
+          createdAtMillis = day1Millis,
+        )
+      )
+      dao.insertExpense(
+        LocalExpenseEntity(
+          id = "exp_old",
+          title = "Plastik",
+          amount = 15_000L,
+          note = "",
+          createdAtMillis = day1Millis,
+        )
+      )
+
+      val result = repository.clearTransactionsOutsideDay(
+        userId = LocalOfflineRepository.OFFLINE_USER_ID,
+        dayStartMillis = day2Start,
+        nextDayStartMillis = day3Start,
+      )
+
+      assertTrue(result.isSuccess)
+      assertEquals(3, result.getOrNull())
+
+      val remainingItems = repository.observeItems(LocalOfflineRepository.OFFLINE_USER_ID).first()
+      assertEquals(1, remainingItems.size)
+      assertEquals(12L, remainingItems.first().quantity)
+      assertEquals(7.5, remainingItems.first().extraKg, 1e-6)
+
+      val remainingMovements = repository.observeMovements(LocalOfflineRepository.OFFLINE_USER_ID).first()
+      assertEquals(listOf("mov_today"), remainingMovements.map { it.id })
+
+      val remainingSales = repository.observeSales(LocalOfflineRepository.OFFLINE_USER_ID).first()
+      assertTrue(remainingSales.isEmpty())
+
+      val remainingExpenses = repository.observeExpenses(LocalOfflineRepository.OFFLINE_USER_ID).first()
+      assertTrue(remainingExpenses.isEmpty())
+    } finally {
+      db.close()
+    }
+  }
+
+  @Test
+  fun `backdated sale expense and movement creation and editing preserve past dates and reconcile stock`() = runBlocking {
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    val db = Room.inMemoryDatabaseBuilder(context, StokKuDatabase::class.java)
+      .allowMainThreadQueries()
+      .build()
+    try {
+      val dao = db.localInventoryDao()
+      val repository = LocalOfflineRepository(dao)
+      val uid = LocalOfflineRepository.OFFLINE_USER_ID
+
+      val utc = TimeZone.getTimeZone("UTC")
+      val yesterdayKey = CalendarDayKey(2026, Calendar.DECEMBER, 24)
+      val twoDaysAgoKey = CalendarDayKey(2026, Calendar.DECEMBER, 23)
+      val (yesterdayStart, yesterdayEnd) = dayKeyRangeMillis(yesterdayKey, utc)
+      val (twoDaysAgoStart, twoDaysAgoEnd) = dayKeyRangeMillis(twoDaysAgoKey, utc)
+      val yesterdayTs = com.google.firebase.Timestamp(java.util.Date(yesterdayStart + 12 * 3_600_000L))
+      val twoDaysAgoTs = com.google.firebase.Timestamp(java.util.Date(twoDaysAgoStart + 14 * 3_600_000L))
+
+      // Create raw and finished items
+      assertTrue(
+        repository.createItem(
+          userId = uid,
+          name = "Beras",
+          sku = "BRS",
+          quantity = 10L,
+          extraKg = 0.0,
+          minStock = 2L,
+          price = 250_000L,
+          notes = "",
+        ).isSuccess
+      )
+      assertTrue(
+        repository.createItem(
+          userId = uid,
+          name = "Tepung",
+          sku = "TPG",
+          quantity = 0L,
+          extraKg = 0.0,
+          minStock = 0L,
+          price = 15_000L,
+          notes = "Bahan jadi",
+        ).isSuccess
+      )
+
+      val items = repository.observeItems(uid).first()
+      val rawItem = items.first { it.name == "Beras" }
+      val finItem = items.first { it.name == "Tepung" }
+
+      // 1. Backdated stock adjustment (+2 sak on yesterday)
+      assertTrue(
+        repository.adjustStock(
+          userId = uid,
+          item = rawItem,
+          type = MovementType.IN,
+          delta = 2L,
+          note = "Kiriman kemarin",
+          transactionDate = yesterdayTs,
+        ).isSuccess
+      )
+
+      // 2. Backdated expense on yesterday
+      assertTrue(
+        repository.recordExpense(
+          userId = uid,
+          title = "Bensin",
+          amount = 25_000L,
+          note = "Kirim kemarin",
+          transactionDate = yesterdayTs,
+        ).isSuccess
+      )
+
+      // 3. Backdated sale (10 kg finished = 8 kg raw) on yesterday
+      assertTrue(
+        repository.recordSale(
+          userId = uid,
+          item = finItem,
+          quantity = 10L,
+          unitPrice = 15_000L,
+          note = "Pak Andi",
+          rawItems = listOf(rawItem),
+          sackWeightKg = 25,
+          transactionDate = yesterdayTs,
+        ).isSuccess
+      )
+
+      val afterCreateItems = repository.observeItems(uid).first()
+      val rawAfterCreate = afterCreateItems.first { it.id == rawItem.id }
+      // 10 + 2 = 12 sak = 300 kg; minus 8 kg = 292 kg (11 sak + 17 kg)
+      assertEquals(11L, rawAfterCreate.quantity)
+      assertEquals(17.0, rawAfterCreate.extraKg, 1e-6)
+
+      val savedSale = repository.observeSales(uid).first().single()
+      assertTrue(savedSale.createdAt!!.toDate().time in yesterdayStart until yesterdayEnd)
+
+      val savedExpense = repository.observeExpenses(uid).first().single()
+      assertTrue(savedExpense.createdAt!!.toDate().time in yesterdayStart until yesterdayEnd)
+
+      // 4. Edit the backdated sale: change qty 10 -> 15 kg (-12 kg raw), note, and move to 2 days ago
+      val currentMovements = repository.observeMovements(uid).first()
+      assertTrue(
+        repository.updateSale(
+          userId = uid,
+          oldSale = savedSale,
+          newQuantityKg = 15.0,
+          newUnitPrice = 15_000L,
+          newTotalPrice = 225_000L,
+          newManualNote = "Pak Andi Revisi",
+          rawItems = listOf(rawAfterCreate),
+          movements = currentMovements,
+          sackWeightKg = 25,
+          newCreatedAt = twoDaysAgoTs,
+        ).isSuccess
+      )
+
+      val editedSale = repository.observeSales(uid).first().single()
+      assertEquals(15L, editedSale.quantity)
+      assertEquals(225_000L, editedSale.totalPrice)
+      assertEquals("Pak Andi Revisi", editedSale.note)
+      assertTrue(editedSale.createdAt!!.toDate().time in twoDaysAgoStart until twoDaysAgoEnd)
+
+      val rawAfterSaleEdit = repository.observeItems(uid).first().first { it.id == rawItem.id }
+      // 300 kg - 12 kg = 288 kg (11 sak + 13 kg)
+      assertEquals(11L, rawAfterSaleEdit.quantity)
+      assertEquals(13.0, rawAfterSaleEdit.extraKg, 1e-6)
+
+      val saleMovementsAfterEdit = repository.observeMovements(uid).first()
+        .filter { it.note.contains("Penjualan Tepung") }
+      assertEquals(1, saleMovementsAfterEdit.size)
+      assertTrue(saleMovementsAfterEdit.single().createdAt!!.toDate().time in twoDaysAgoStart until twoDaysAgoEnd)
+
+      // 5. Edit backdated IN movement (+2 -> +4 sak) and move to 2 days ago
+      val restockMov = repository.observeMovements(uid).first()
+        .first { it.note == "Kiriman kemarin" }
+      assertTrue(
+        repository.updateMovement(
+          userId = uid,
+          oldMovement = restockMov,
+          newType = MovementType.IN,
+          newDelta = 4L,
+          newNote = "Kiriman 2 hari lalu",
+          newCreatedAt = twoDaysAgoTs,
+        ).isSuccess
+      )
+
+      val rawAfterMovEdit = repository.observeItems(uid).first().first { it.id == rawItem.id }
+      // +2 sak diff -> 13 sak + 13 kg
+      assertEquals(13L, rawAfterMovEdit.quantity)
+      assertEquals(13.0, rawAfterMovEdit.extraKg, 1e-6)
+
+      val updatedMov = repository.observeMovements(uid).first().first { it.id == restockMov.id }
+      assertEquals(4L, updatedMov.delta)
+      assertEquals("Kiriman 2 hari lalu", updatedMov.note)
+      assertTrue(updatedMov.createdAt!!.toDate().time in twoDaysAgoStart until twoDaysAgoEnd)
+    } finally {
+      db.close()
+    }
+  }
+
+  @Test
+  fun `stq export and import round-trips inventory data in replace and merge modes`() = runBlocking {
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    val sourceDb = Room.inMemoryDatabaseBuilder(context, StokKuDatabase::class.java)
+      .allowMainThreadQueries()
+      .build()
+    val targetDb = Room.inMemoryDatabaseBuilder(context, StokKuDatabase::class.java)
+      .allowMainThreadQueries()
+      .build()
+    try {
+      val uid = LocalOfflineRepository.OFFLINE_USER_ID
+      val sourceRepo = LocalOfflineRepository(sourceDb.localInventoryDao())
+      val targetRepo = LocalOfflineRepository(targetDb.localInventoryDao())
+
+      assertTrue(
+        sourceRepo.createItem(
+          userId = uid,
+          name = "Gula Pasir",
+          sku = "GL-01",
+          quantity = 10L,
+          extraKg = 2.5,
+          minStock = 3L,
+          price = 400_000L,
+          notes = "Bahan baku utama",
+        ).isSuccess
+      )
+      assertTrue(
+        sourceRepo.createItem(
+          userId = uid,
+          name = "Gula Halus",
+          sku = "GH-01",
+          quantity = 0L,
+          extraKg = 0.0,
+          minStock = 0L,
+          price = 20_000L,
+          notes = "Bahan jadi",
+        ).isSuccess
+      )
+      val sourceItems = sourceRepo.observeItems(uid).first()
+      val finishedItem = sourceItems.first { it.isFinishedGood }
+      val rawItem = sourceItems.first { !it.isFinishedGood }
+      assertTrue(
+        sourceRepo.recordSale(
+          userId = uid,
+          item = finishedItem,
+          quantity = 5L,
+          unitPrice = 20_000L,
+          note = "Pembeli A",
+          rawItems = listOf(rawItem),
+          sackWeightKg = 25,
+        ).isSuccess
+      )
+      assertTrue(
+        sourceRepo.recordExpense(
+          userId = uid,
+          title = "Kemasan",
+          amount = 12_000L,
+          note = "Plastik",
+        ).isSuccess
+      )
+
+      val payload = StqBackupCodec.buildPayload(
+        items = sourceRepo.observeItems(uid).first(),
+        movements = sourceRepo.observeMovements(uid).first(),
+        sales = sourceRepo.observeSales(uid).first(),
+        expenses = sourceRepo.observeExpenses(uid).first(),
+        settings = AppSettings(businessName = "Toko Uji", sackWeightKg = 25),
+      )
+      val stqText = StqBackupCodec.encodeToJsonString(payload)
+
+      assertTrue(StqBackupCodec.decodeFromJsonString("{\"format\":\"OTHER\"}").isFailure)
+      val decoded = StqBackupCodec.decodeFromJsonString(stqText).getOrThrow()
+      assertEquals(2, decoded.items.size)
+      assertEquals(2, decoded.movements.size)
+      assertEquals(1, decoded.sales.size)
+      assertEquals(1, decoded.expenses.size)
+      assertTrue(StqBackupCodec.suggestedStqFileName().endsWith(".stq"))
+
+      // Pre-populate target DB with an unrelated item to verify merge vs replace
+      assertTrue(
+        targetRepo.createItem(
+          userId = uid,
+          name = "Barang Lama",
+          sku = "OLD",
+          quantity = 4L,
+          extraKg = 0.0,
+          minStock = 1L,
+          price = 50_000L,
+          notes = "",
+        ).isSuccess
+      )
+
+      val mergeSummary = targetRepo.importBackup(uid, decoded, replaceExisting = false).getOrThrow()
+      assertEquals(2, mergeSummary.itemsCount)
+      assertEquals(3, targetRepo.observeItems(uid).first().size)
+
+      val replaceSummary = targetRepo.importBackup(uid, decoded, replaceExisting = true).getOrThrow()
+      assertEquals(2, replaceSummary.itemsCount)
+      val replacedItems = targetRepo.observeItems(uid).first()
+      assertEquals(2, replacedItems.size)
+      assertFalse(replacedItems.any { it.name == "Barang Lama" })
+      assertEquals(1, targetRepo.observeSales(uid).first().size)
+      assertEquals(1, targetRepo.observeExpenses(uid).first().size)
+    } finally {
+      sourceDb.close()
+      targetDb.close()
+    }
+  }
+
+  @Test
+  fun `SettingsStore saves persists and clears custom profile image from device uri`() = runBlocking {
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    val store = SettingsStore(context)
+
+    val sourceFile = java.io.File(context.cacheDir, "sample_avatar_source.png")
+    val bitmap = android.graphics.Bitmap.createBitmap(120, 120, android.graphics.Bitmap.Config.ARGB_8888)
+    bitmap.eraseColor(android.graphics.Color.BLUE)
+    java.io.FileOutputStream(sourceFile).use { out ->
+      assertTrue(bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out))
+    }
+    bitmap.recycle()
+
+    try {
+      val saved = store.saveCustomProfileImage(android.net.Uri.fromFile(sourceFile))
+      assertTrue(saved)
+
+      val savedPath = store.settings.value.customProfileImagePath
+      assertTrue(savedPath.isNotBlank())
+      assertTrue(java.io.File(savedPath).exists())
+      assertTrue(store.settings.value.customProfileImageVersion > 0L)
+
+      val reloaded = SettingsStore(context)
+      assertEquals(savedPath, reloaded.settings.value.customProfileImagePath)
+
+      reloaded.clearCustomProfileImage()
+      assertEquals("", reloaded.settings.value.customProfileImagePath)
+      assertEquals(0L, reloaded.settings.value.customProfileImageVersion)
+      assertFalse(java.io.File(savedPath).exists())
+    } finally {
+      sourceFile.delete()
+    }
+  }
+}
