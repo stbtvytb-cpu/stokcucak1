@@ -26,6 +26,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -35,10 +36,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.example.ui.theme.LocalInsideOverlayWindow
+import com.example.ui.theme.clearOnPress
 import com.example.ui.theme.fluentControlShape
 import com.example.ui.theme.fluentSheetBorderModifier
 import com.example.ui.theme.fluentSheetContainerColor
 import com.example.ui.theme.fluentSheetShape
+import com.example.ui.theme.glassTextFieldColors
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -58,32 +62,34 @@ fun ProductionSheet(
         contentColor = MaterialTheme.colorScheme.onSurface,
         modifier = Modifier.fluentSheetBorderModifier(sheetShape),
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
+        CompositionLocalProvider(LocalInsideOverlayWindow provides true) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = 28.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Text(
-                    text = "Input Bahan Jadi",
-                    style = MaterialTheme.typography.titleLarge,
-                )
-                IconButton(onClick = onDismiss) {
-                    Icon(Icons.Filled.Close, contentDescription = "Tutup input bahan jadi")
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "Input Bahan Jadi",
+                        style = MaterialTheme.typography.titleLarge,
+                    )
+                    IconButton(onClick = onDismiss) {
+                        Icon(Icons.Filled.Close, contentDescription = "Tutup input bahan jadi")
+                    }
                 }
-            }
 
-            ProductionFormContent(
-                isSaving = isSaving,
-                onConfirm = onConfirm,
-            )
+                ProductionFormContent(
+                    isSaving = isSaving,
+                    onConfirm = onConfirm,
+                )
+            }
         }
     }
 }
@@ -109,8 +115,18 @@ fun ProductionFormContent(
             },
             label = { Text("Nama Bahan Jadi *") },
             singleLine = true,
+            shape = fluentControlShape(defaultRadius = 12.dp, fluentRadius = 6.dp),
+            colors = glassTextFieldColors(),
             modifier = Modifier
                 .fillMaxWidth()
+                .clearOnPress(
+                    value = targetName,
+                    enabled = !isSaving,
+                    onClear = {
+                        targetName = ""
+                        validationError = null
+                    },
+                )
                 .testTag("production_new_name_input"),
         )
 
@@ -124,8 +140,18 @@ fun ProductionFormContent(
             prefix = { Text("Rp ") },
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            shape = fluentControlShape(defaultRadius = 12.dp, fluentRadius = 6.dp),
+            colors = glassTextFieldColors(),
             modifier = Modifier
                 .fillMaxWidth()
+                .clearOnPress(
+                    value = targetPriceText,
+                    enabled = !isSaving,
+                    onClear = {
+                        targetPriceText = ""
+                        validationError = null
+                    },
+                )
                 .testTag("production_new_price_input"),
         )
 

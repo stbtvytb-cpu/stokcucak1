@@ -2,9 +2,13 @@ package com.example.ui.screens
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
+import com.example.ui.theme.clearOnPress
 import com.example.ui.theme.fluentCardBorder
+import com.example.ui.theme.fluentCardContainerColor
 import com.example.ui.theme.fluentCardShape
 import com.example.ui.theme.fluentControlShape
+import com.example.ui.theme.glassBlur
+import com.example.ui.theme.glassTextFieldColors
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -108,14 +112,16 @@ fun CatalogScreen(
         onComplete: () -> Unit,
     ) -> Unit = { _, _, _, _, _ -> },
     onResetRawRemainingStock: (rawItem: StockItem, movement: StockMovement, onComplete: () -> Unit) -> Unit = { _, _, _ -> },
+    selectedDayKey: CalendarDayKey = todayCalendarDayKey(),
     onOpenCalendar: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val todayKey = rememberCurrentDayKey()
+    val activeDayKey = if (selectedDayKey > todayKey) todayKey else selectedDayKey
     val allItems = (itemsState as? UiState.Success)?.data.orEmpty()
     val allMovements = (movementsState as? UiState.Success)?.data.orEmpty()
-    val todayMovements = remember(allMovements, todayKey) {
-        filterMovementsForDay(allMovements, todayKey, todayKey = todayKey)
+    val dayMovements = remember(allMovements, activeDayKey, todayKey) {
+        filterMovementsForDay(allMovements, activeDayKey, todayKey = todayKey)
     }
     val allRawItems = allItems.filter { !it.isFinishedGood }
     val totalRawKg = calculateRawTotalKg(allItems, sackWeightKg)
@@ -134,11 +140,12 @@ fun CatalogScreen(
                 totalSacks = totalSacks,
                 totalExtraKg = totalExtraKg,
                 sackWeightKg = sackWeightKg,
-                todayDateText = formatTodayShortDate(todayKey),
+                todayDateText = formatTodayShortDate(activeDayKey),
                 onOpenCalendar = onOpenCalendar,
             )
         }
 
+        val searchShape = fluentControlShape(defaultRadius = 16.dp, fluentRadius = 6.dp)
         OutlinedTextField(
             value = searchQuery,
             onValueChange = onSearchChange,
@@ -152,32 +159,24 @@ fun CatalogScreen(
                 }
             },
             singleLine = true,
-            shape = fluentControlShape(defaultRadius = 16.dp, fluentRadius = 6.dp),
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                focusedTextColor = MaterialTheme.colorScheme.onSurface,
-                unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
-                focusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                unfocusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                focusedLeadingIconColor = MaterialTheme.colorScheme.primary,
-                unfocusedLeadingIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                focusedTrailingIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                unfocusedTrailingIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                focusedBorderColor = MaterialTheme.colorScheme.primary,
-                unfocusedBorderColor = MaterialTheme.colorScheme.outline,
-            ),
+            shape = searchShape,
+            colors = glassTextFieldColors(containerAlpha = 0.54f),
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 8.dp)
+                .glassBlur(shape = searchShape)
+                .clearOnPress(
+                    value = searchQuery,
+                    onClear = { onSearchChange("") },
+                )
                 .testTag("search_items_input"),
         )
 
         val chipColors = FilterChipDefaults.filterChipColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.56f),
             labelColor = MaterialTheme.colorScheme.onSurface,
             iconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.82f),
             selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
             selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
         )
@@ -272,6 +271,27 @@ fun CatalogScreen(
                     modifier = Modifier
                         .heightIn(min = 48.dp)
                         .testTag("catalog_production_button"),
+                )
+                FilterChip(
+                    selected = false,
+                    onClick = onAddNewItem,
+                    colors = chipColors,
+                    border = FilterChipDefaults.filterChipBorder(
+                        enabled = true,
+                        selected = false,
+                        borderColor = MaterialTheme.colorScheme.outlineVariant,
+                    ),
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Filled.Add,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    },
+                    label = { Text(stringResource(R.string.add_item)) },
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .testTag("catalog_add_item_button"),
                 )
             }
         }
@@ -380,9 +400,10 @@ fun CatalogScreen(
     if (showRemainingStockDialog && allRawItems.isNotEmpty()) {
         ManualRawRemainingStockDialog(
             rawItems = allRawItems,
-            movements = todayMovements,
+            movements = dayMovements,
             sackWeightKg = sackWeightKg,
             isSaving = isSaving,
+            initialDayKey = activeDayKey,
             onDismiss = { showRemainingStockDialog = false },
             onConfirm = { rawItem, remainingTotalKg, note, transactionDate ->
                 onUpdateRawRemainingStock(rawItem, remainingTotalKg, note, transactionDate) {
@@ -419,9 +440,9 @@ private fun CatalogStockHeaderCard(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 6.dp)
-            .clip(cardShape)
+            .glassBlur(shape = cardShape)
             .border(
-                border = fluentCardBorder() ?: BorderStroke(1.dp, Color.White.copy(alpha = 0.30f)),
+                border = fluentCardBorder(),
                 shape = cardShape,
             )
             .testTag("catalog_stock_header_card"),
@@ -432,7 +453,7 @@ private fun CatalogStockHeaderCard(
             placeholder = previewPainter,
             error = previewPainter,
             contentScale = ContentScale.Crop,
-            alpha = 0.46f,
+            alpha = 0.34f,
             modifier = Modifier.matchParentSize(),
         )
         Box(
@@ -441,8 +462,8 @@ private fun CatalogStockHeaderCard(
                 .background(
                     Brush.verticalGradient(
                         colors = listOf(
-                            Color(0xFF081220).copy(alpha = 0.44f),
-                            Color(0xFF081220).copy(alpha = 0.56f),
+                            Color(0xFF081220).copy(alpha = 0.36f),
+                            Color(0xFF081220).copy(alpha = 0.50f),
                         )
                     )
                 ),
@@ -575,15 +596,17 @@ private fun StockItemCard(
     onClick: () -> Unit,
 ) {
     val effectiveStatus = item.effectiveStockStatus(calculatedFinishedKgLong)
+    val itemCardShape = fluentCardShape(defaultRadius = 20.dp, fluentRadius = 8.dp)
     Card(
-        shape = fluentCardShape(defaultRadius = 20.dp, fluentRadius = 8.dp),
+        shape = itemCardShape,
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            containerColor = fluentCardContainerColor(MaterialTheme.colorScheme.surfaceContainerLow),
             contentColor = MaterialTheme.colorScheme.onSurface,
         ),
         border = fluentCardBorder(),
         modifier = Modifier
             .fillMaxWidth()
+            .glassBlur(shape = itemCardShape)
             .clickable(onClick = onClick)
             .testTag("stock_item_card_${item.id}"),
     ) {
@@ -603,7 +626,7 @@ private fun StockItemCard(
                 ) {
                     Surface(
                         shape = fluentControlShape(defaultRadius = 12.dp, fluentRadius = 6.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.56f),
                         modifier = Modifier.size(44.dp),
                     ) {
                         Box(contentAlignment = Alignment.Center) {
@@ -673,7 +696,7 @@ private fun StockItemCard(
                 if (item.isFinishedGood) {
                     Surface(
                         shape = fluentControlShape(defaultRadius = 12.dp, fluentRadius = 6.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.56f),
                     ) {
                         Text(
                             text = formatKgDecimal(calculatedFinishedKg),
@@ -686,7 +709,7 @@ private fun StockItemCard(
                 } else {
                     Surface(
                         shape = fluentControlShape(defaultRadius = 14.dp, fluentRadius = 6.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.56f),
                         contentColor = MaterialTheme.colorScheme.onSurface,
                     ) {
                         Row(

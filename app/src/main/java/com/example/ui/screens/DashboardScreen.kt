@@ -1,11 +1,12 @@
 package com.example.ui.screens
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
 import com.example.ui.theme.fluentCardBorder
+import com.example.ui.theme.fluentCardContainerColor
 import com.example.ui.theme.fluentCardShape
 import com.example.ui.theme.fluentControlShape
 import com.example.ui.theme.fluentSurfaceBorder
+import com.example.ui.theme.glassBlur
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -41,14 +42,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.ui.semantics.Role
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import java.util.Calendar
 import androidx.compose.ui.Alignment
@@ -194,7 +193,7 @@ fun DashboardScreen(
                 val errorShape = fluentCardShape(defaultRadius = 20.dp, fluentRadius = 8.dp)
                 Surface(
                     shape = errorShape,
-                    color = MaterialTheme.colorScheme.errorContainer,
+                    color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.72f),
                     modifier = Modifier.fluentSurfaceBorder(errorShape),
                 ) {
                     Text(
@@ -221,7 +220,6 @@ fun DashboardScreen(
             val todayKey = rememberCurrentDayKey()
             val safeSelectedDayKey = if (selectedDayKey > todayKey) todayKey else selectedDayKey
 
-            var selectedCalendarFilterName by rememberSaveable { mutableStateOf(CalendarFilter.ALL.name) }
             var showRemainingStockDialog by remember { mutableStateOf(false) }
             var editingSale by remember { mutableStateOf<SaleRecord?>(null) }
             var showExpenseDialog by remember { mutableStateOf(false) }
@@ -269,10 +267,6 @@ fun DashboardScreen(
             val recentMovements = trackedDayMovements.take(3)
             val relativeDayLabel = formatRelativeDayLabel(safeSelectedDayKey, todayKey)
 
-            val activeCalendarFilter = CalendarFilter.entries.firstOrNull {
-                it.name == selectedCalendarFilterName
-            } ?: CalendarFilter.ALL
-
             val salesById = remember(allSales) { allSales.associateBy { it.id } }
             val movementsById = remember(allMovements) { allMovements.associateBy { it.id } }
             val expensesById = remember(allExpenses) { allExpenses.associateBy { it.id } }
@@ -287,18 +281,7 @@ fun DashboardScreen(
                 )
             }
             val selectedDayBucket = calendarBuckets[safeSelectedDayKey] ?: CalendarDayBucket(safeSelectedDayKey)
-            val filteredDayActivities = remember(selectedDayBucket, activeCalendarFilter) {
-                selectedDayBucket.activities.filter { activity ->
-                    when (activeCalendarFilter) {
-                        CalendarFilter.ALL -> true
-                        CalendarFilter.SALES -> activity.kind == CalendarActivityKind.SALE
-                        CalendarFilter.STOCK -> activity.kind == CalendarActivityKind.MOVEMENT_IN ||
-                            activity.kind == CalendarActivityKind.MOVEMENT_OUT ||
-                            activity.kind == CalendarActivityKind.MOVEMENT_ADJUST
-                        CalendarFilter.EXPENSES -> activity.kind == CalendarActivityKind.EXPENSE
-                    }
-                }
-            }
+            val filteredDayActivities = selectedDayBucket.activities
 
             fun selectCalendarDay(key: CalendarDayKey) {
                 val safeKey = if (key > todayKey) todayKey else key
@@ -379,60 +362,17 @@ fun DashboardScreen(
                 }
 
                 item {
-                    QuickSummaryStrip(
-                        summary = summary,
-                        onLowStockClick = onOpenCatalogLowStock,
-                    )
-                }
-
-                item {
                     DashboardDateTrackerCard(
                         selectedDayKey = safeSelectedDayKey,
                         todayKey = todayKey,
                         dayBuckets = calendarBuckets,
                         onSelectDayKey = ::selectCalendarDay,
-                        onOpenCalendar = onOpenCalendar,
-                        onOpenSalesForDay = onOpenSalesForDay?.let { openSales ->
-                            { openSales(safeSelectedDayKey) }
-                        },
-                        onAddExpenseForDay = if (onAddExpense != null) {
-                            {
-                                editingExpense = null
-                                showExpenseDialog = true
-                            }
-                        } else {
-                            null
-                        },
-                        onOpenHistoryForDay = onOpenHistoryForDay?.let { openHistory ->
-                            { openHistory(safeSelectedDayKey) }
-                        },
-                    )
-                }
-
-                item {
-                    SelectedDayHeaderCard(
-                        dayKey = safeSelectedDayKey,
-                        isToday = safeSelectedDayKey == todayKey,
-                        canEditDay = safeSelectedDayKey <= todayKey,
-                        bucket = selectedDayBucket,
-                        activeFilter = activeCalendarFilter,
-                        onSelectFilter = { selectedCalendarFilterName = it.name },
-                        onAddExpenseClick = if (safeSelectedDayKey <= todayKey && onAddExpense != null) {
-                            {
-                                editingExpense = null
-                                showExpenseDialog = true
-                            }
-                        } else {
-                            null
-                        },
-                        onOpenSalesForDay = onOpenSalesForDay?.let { openSales -> { openSales(safeSelectedDayKey) } },
-                        onOpenHistoryForDay = onOpenHistoryForDay?.let { openHistory -> { openHistory(safeSelectedDayKey) } },
                     )
                 }
 
                 if (filteredDayActivities.isEmpty()) {
                     item {
-                        EmptyDayActivityCard(activeFilter = activeCalendarFilter)
+                        EmptyDayActivityCard(activeFilter = CalendarFilter.ALL)
                     }
                 } else {
                     items(filteredDayActivities.take(3), key = { "dash_cal_${it.id}" }) { activity ->
@@ -668,9 +608,9 @@ private fun WelcomeSummaryBanner(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(cardShape)
+            .glassBlur(shape = cardShape)
             .border(
-                border = fluentCardBorder() ?: BorderStroke(1.dp, Color.White.copy(alpha = 0.30f)),
+                border = fluentCardBorder(),
                 shape = cardShape,
             )
             .testTag("dashboard_stock_header_card"),
@@ -810,101 +750,6 @@ private fun WelcomeSummaryBanner(
 }
 
 @Composable
-private fun QuickSummaryStrip(
-    summary: InventorySummary,
-    onLowStockClick: () -> Unit,
-) {
-    val alertTotal = summary.lowStockCount + summary.outOfStockCount
-    val stripShape = fluentCardShape(defaultRadius = 16.dp, fluentRadius = 8.dp)
-    Surface(
-        shape = stripShape,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        contentColor = MaterialTheme.colorScheme.onSurface,
-        border = fluentCardBorder(),
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag("dashboard_quick_summary"),
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            CompactStatCell(
-                label = "Jenis Barang",
-                value = formatCompactNumber(summary.totalProducts.toLong()),
-                valueColor = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.weight(1f),
-            )
-            VerticalDivider(
-                modifier = Modifier.height(28.dp),
-                color = MaterialTheme.colorScheme.outlineVariant,
-            )
-            CompactStatCell(
-                label = "Menipis",
-                value = alertTotal.toString(),
-                valueColor = if (alertTotal > 0) {
-                    MaterialTheme.colorScheme.secondary
-                } else {
-                    MaterialTheme.colorScheme.onSurface
-                },
-                onClick = onLowStockClick,
-                modifier = Modifier.weight(1f),
-            )
-            VerticalDivider(
-                modifier = Modifier.height(28.dp),
-                color = MaterialTheme.colorScheme.outlineVariant,
-            )
-            CompactStatCell(
-                label = "Habis",
-                value = summary.outOfStockCount.toString(),
-                valueColor = if (summary.outOfStockCount > 0) {
-                    MaterialTheme.colorScheme.error
-                } else {
-                    MaterialTheme.colorScheme.onSurface
-                },
-                onClick = onLowStockClick,
-                modifier = Modifier.weight(1f),
-            )
-        }
-    }
-}
-
-@Composable
-private fun CompactStatCell(
-    label: String,
-    value: String,
-    valueColor: Color,
-    modifier: Modifier = Modifier,
-    onClick: (() -> Unit)? = null,
-) {
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-        modifier = modifier
-            .heightIn(min = 48.dp)
-            .clip(fluentControlShape(defaultRadius = 12.dp, fluentRadius = 6.dp))
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-            .padding(horizontal = 8.dp, vertical = 6.dp),
-    ) {
-        Text(
-            text = value,
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
-            color = valueColor,
-        )
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
-}
-
-@Composable
 private fun TodayRawUsageCard(
     usageList: List<RawMaterialUsageToday>,
     dayLabel: String = "Hari Ini",
@@ -916,16 +761,16 @@ private fun TodayRawUsageCard(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(usageCardShape)
-            .background(
-                Brush.linearGradient(
-                    colors = listOf(
-                        MaterialTheme.colorScheme.primary,
-                        MaterialTheme.colorScheme.primary.copy(alpha = 0.84f),
-                    )
-                )
-            )
             .fluentSurfaceBorder(usageCardShape)
+            .background(
+                brush = Brush.linearGradient(
+                    colors = listOf(
+                        MaterialTheme.colorScheme.primary.copy(alpha = 0.80f),
+                        MaterialTheme.colorScheme.primary.copy(alpha = 0.66f),
+                    )
+                ),
+                shape = usageCardShape,
+            )
             .padding(20.dp)
             .testTag("dashboard_today_usage_card"),
     ) {
@@ -1102,15 +947,17 @@ private fun LowStockAlertCard(
     onRestockClick: () -> Unit,
     onCardClick: () -> Unit,
 ) {
+    val cardShape = fluentCardShape(defaultRadius = 18.dp, fluentRadius = 8.dp)
     Card(
-        shape = fluentCardShape(defaultRadius = 18.dp, fluentRadius = 8.dp),
+        shape = cardShape,
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            containerColor = fluentCardContainerColor(MaterialTheme.colorScheme.surfaceContainerLow),
             contentColor = MaterialTheme.colorScheme.onSurface,
         ),
         border = fluentCardBorder(),
         modifier = Modifier
             .fillMaxWidth()
+            .glassBlur(shape = cardShape)
             .clickable(onClick = onCardClick),
     ) {
         Row(
@@ -1189,14 +1036,17 @@ fun MovementRowCard(
         else -> deltaText
     }
 
+    val cardShape = fluentCardShape(defaultRadius = 16.dp, fluentRadius = 8.dp)
     Card(
-        shape = fluentCardShape(defaultRadius = 16.dp, fluentRadius = 8.dp),
+        shape = cardShape,
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            containerColor = fluentCardContainerColor(MaterialTheme.colorScheme.surfaceContainerLow),
             contentColor = MaterialTheme.colorScheme.onSurface,
         ),
         border = fluentCardBorder(),
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .glassBlur(shape = cardShape),
     ) {
         Row(
             modifier = Modifier
@@ -1265,14 +1115,17 @@ fun MovementRowCard(
 
 @Composable
 private fun EmptyInventoryHeroCard(onAddNewItem: () -> Unit) {
+    val cardShape = fluentCardShape(defaultRadius = 24.dp, fluentRadius = 8.dp)
     Card(
-        shape = fluentCardShape(defaultRadius = 24.dp, fluentRadius = 8.dp),
+        shape = cardShape,
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            containerColor = fluentCardContainerColor(MaterialTheme.colorScheme.surfaceContainerLow),
             contentColor = MaterialTheme.colorScheme.onSurface,
         ),
         border = fluentCardBorder(),
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .glassBlur(shape = cardShape),
     ) {
         Column(
             modifier = Modifier
@@ -1281,14 +1134,6 @@ private fun EmptyInventoryHeroCard(onAddNewItem: () -> Unit) {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Image(
-                painter = painterResource(id = R.drawable.img_empty_stock),
-                contentDescription = "Ilustrasi gudang kosong",
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .size(160.dp)
-                    .clip(fluentCardShape(defaultRadius = 20.dp, fluentRadius = 8.dp)),
-            )
             Text(
                 text = stringResource(R.string.empty_items_title),
                 style = MaterialTheme.typography.titleLarge,

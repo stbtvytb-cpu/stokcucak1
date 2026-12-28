@@ -2,8 +2,10 @@ package com.example.ui.screens
 
 import androidx.compose.foundation.clickable
 import com.example.ui.theme.fluentCardBorder
+import com.example.ui.theme.fluentCardContainerColor
 import com.example.ui.theme.fluentCardShape
 import com.example.ui.theme.fluentControlShape
+import com.example.ui.theme.glassBlur
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -125,9 +127,11 @@ fun ProductionScreen(
                             modifier = Modifier.testTag("production_header_card"),
                         )
                         if (finishedItems.isNotEmpty()) {
+                            val badgeShape = fluentControlShape(defaultRadius = 10.dp, fluentRadius = 4.dp)
                             Surface(
-                                shape = fluentControlShape(defaultRadius = 10.dp, fluentRadius = 4.dp),
-                                color = MaterialTheme.colorScheme.primaryContainer,
+                                shape = badgeShape,
+                                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.78f),
+                                modifier = Modifier.glassBlur(shape = badgeShape),
                             ) {
                                 Text(
                                     text = "${finishedItems.size} item",
@@ -141,13 +145,15 @@ fun ProductionScreen(
                 }
 
                 item {
+                    val calcShape = fluentCardShape(defaultRadius = 18.dp, fluentRadius = 8.dp)
                     Surface(
-                        shape = fluentCardShape(defaultRadius = 18.dp, fluentRadius = 8.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        shape = calcShape,
+                        color = fluentCardContainerColor(MaterialTheme.colorScheme.surfaceContainerLow),
                         contentColor = MaterialTheme.colorScheme.onSurface,
                         border = fluentCardBorder(),
                         modifier = Modifier
                             .fillMaxWidth()
+                            .glassBlur(shape = calcShape)
                             .testTag("production_calculated_stock_card"),
                     ) {
                         Row(
@@ -189,14 +195,17 @@ fun ProductionScreen(
 
                 if (finishedItems.isEmpty()) {
                     item {
+                        val emptyCardShape = fluentCardShape(defaultRadius = 20.dp, fluentRadius = 8.dp)
                         Card(
-                            shape = fluentCardShape(defaultRadius = 20.dp, fluentRadius = 8.dp),
+                            shape = emptyCardShape,
                             colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                                containerColor = fluentCardContainerColor(MaterialTheme.colorScheme.surfaceContainerLow),
                                 contentColor = MaterialTheme.colorScheme.onSurface,
                             ),
                             border = fluentCardBorder(),
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .glassBlur(shape = emptyCardShape),
                         ) {
                             Column(
                                 modifier = Modifier
@@ -207,7 +216,7 @@ fun ProductionScreen(
                             ) {
                                 Surface(
                                     shape = CircleShape,
-                                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.56f),
                                     modifier = Modifier.size(58.dp),
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
@@ -280,15 +289,17 @@ fun ProductionScreen(
                     }
 
                     items(finishedItems, key = { it.id }) { item ->
+                        val itemCardShape = fluentCardShape(defaultRadius = 16.dp, fluentRadius = 8.dp)
                         Card(
-                            shape = fluentCardShape(defaultRadius = 16.dp, fluentRadius = 8.dp),
+                            shape = itemCardShape,
                             colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                                containerColor = fluentCardContainerColor(MaterialTheme.colorScheme.surfaceContainerLow),
                                 contentColor = MaterialTheme.colorScheme.onSurface,
                             ),
                             border = fluentCardBorder(),
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .glassBlur(shape = itemCardShape)
                                 .clickable { onOpenItemDetail(item) },
                         ) {
                             Row(

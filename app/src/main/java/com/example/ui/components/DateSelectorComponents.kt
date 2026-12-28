@@ -36,6 +36,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -53,13 +54,16 @@ import com.example.ui.screens.formatFullIndonesianDate
 import com.example.ui.screens.formatTodayShortDate
 import com.example.ui.screens.shiftCalendarDay
 import com.example.ui.screens.utcDatePickerMillisToDayKey
+import com.example.ui.theme.LocalInsideOverlayWindow
 import com.example.ui.theme.fluentCardBorder
+import com.example.ui.theme.fluentCardContainerColor
 import com.example.ui.theme.fluentCardShape
 import com.example.ui.theme.fluentControlShape
 import com.example.ui.theme.fluentDialogBorderModifier
 import com.example.ui.theme.fluentDialogContainerColor
 import com.example.ui.theme.fluentDialogElevation
 import com.example.ui.theme.fluentDialogShape
+import com.example.ui.theme.glassBlur
 import androidx.compose.material3.DatePickerDefaults
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -79,7 +83,7 @@ fun PastDatePickerDialog(
             }
 
             override fun isSelectableYear(year: Int): Boolean {
-                return year in 2020..todayKey.year
+                return year in 2000..todayKey.year
             }
         },
     )
@@ -120,10 +124,12 @@ fun PastDatePickerDialog(
             }
         },
     ) {
-        DatePicker(
-            state = datePickerState,
-            colors = DatePickerDefaults.colors(containerColor = dialogContainer),
-        )
+        CompositionLocalProvider(LocalInsideOverlayWindow provides true) {
+            DatePicker(
+                state = datePickerState,
+                colors = DatePickerDefaults.colors(containerColor = dialogContainer),
+            )
+        }
     }
 }
 
@@ -152,9 +158,9 @@ fun TransactionDateField(
     Surface(
         shape = fieldShape,
         color = if (!isToday) {
-            MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f)
+            MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.48f)
         } else {
-            MaterialTheme.colorScheme.surfaceContainerLow
+            fluentCardContainerColor(MaterialTheme.colorScheme.surfaceContainerLow)
         },
         border = BorderStroke(
             width = 1.dp,
@@ -164,7 +170,9 @@ fun TransactionDateField(
                 MaterialTheme.colorScheme.outlineVariant
             },
         ),
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .glassBlur(shape = fieldShape),
     ) {
         Column(
             modifier = Modifier
@@ -300,13 +308,14 @@ fun WorkingDateSelectorCard(
     val isYesterday = selectedDayKey == yesterdayKey
     val isPast = selectedDayKey < todayKey
 
+    val selectorCardShape = fluentCardShape(defaultRadius = 18.dp, fluentRadius = 8.dp)
     Card(
-        shape = fluentCardShape(defaultRadius = 18.dp, fluentRadius = 8.dp),
+        shape = selectorCardShape,
         colors = CardDefaults.cardColors(
             containerColor = if (isPast) {
-                MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.48f)
+                MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.42f)
             } else {
-                MaterialTheme.colorScheme.surfaceContainerLow
+                fluentCardContainerColor(MaterialTheme.colorScheme.surfaceContainerLow)
             },
             contentColor = MaterialTheme.colorScheme.onSurface,
         ),
@@ -317,6 +326,7 @@ fun WorkingDateSelectorCard(
         },
         modifier = modifier
             .fillMaxWidth()
+            .glassBlur(shape = selectorCardShape)
             .testTag("working_date_selector_card"),
     ) {
         Column(

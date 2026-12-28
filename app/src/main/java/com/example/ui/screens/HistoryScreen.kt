@@ -1,31 +1,46 @@
 package com.example.ui.screens
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
+import com.example.ui.theme.LocalInsideOverlayWindow
 import com.example.ui.theme.fluentCardBorder
+import com.example.ui.theme.fluentCardContainerColor
 import com.example.ui.theme.fluentCardShape
+import com.example.ui.theme.fluentControlShape
+import com.example.ui.theme.fluentDialogBorderModifier
+import com.example.ui.theme.fluentDialogContainerColor
+import com.example.ui.theme.fluentDialogElevation
+import com.example.ui.theme.fluentDialogShape
+import com.example.ui.theme.glassBlur
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.ui.graphics.Color
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
@@ -33,7 +48,9 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -57,8 +74,10 @@ import com.example.data.StockMovement
 import com.example.data.UiState
 import com.example.data.extractMovementUsedKg
 import com.example.ui.components.EditMovementDialog
+import com.example.ui.components.StockAdjustDialog
 import com.example.ui.components.WorkingDateSelectorCard
 import com.example.ui.components.formatKgDecimal
+import com.example.ui.components.formatStockDisplay
 import com.example.ui.components.formatTimestamp
 import com.google.firebase.Timestamp
 
@@ -84,6 +103,14 @@ fun HistoryScreen(
         newUsedKg: Double?,
         onComplete: () -> Unit,
     ) -> Unit = { _, _, _, _, _, _, onComplete -> onComplete() },
+    onAdjustStock: (
+        item: StockItem,
+        type: MovementType,
+        delta: Long,
+        note: String,
+        transactionDate: Timestamp?,
+        onComplete: () -> Unit,
+    ) -> Unit = { _, _, _, _, _, onComplete -> onComplete() },
     onOpenCalendar: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
@@ -91,6 +118,19 @@ fun HistoryScreen(
     val activeDayKey = if (selectedDayKey > todayKey) todayKey else selectedDayKey
     var showAllDates by rememberSaveable { mutableStateOf(false) }
     var editingMovement by remember { mutableStateOf<StockMovement?>(null) }
+    var showItemPickerForNewMovement by remember { mutableStateOf(false) }
+    var adjustingItem by remember { mutableStateOf<StockItem?>(null) }
+
+    val selectableItems = remember(items) {
+        items.sortedWith(compareBy<StockItem> { it.isFinishedGood }.thenBy { it.name.lowercase() })
+    }
+    val openCreateMovementFlow: () -> Unit = {
+        if (selectableItems.size == 1) {
+            adjustingItem = selectableItems.first()
+        } else if (selectableItems.isNotEmpty()) {
+            showItemPickerForNewMovement = true
+        }
+    }
 
     val visibleMovements = remember(filteredMovements, activeDayKey, todayKey, showAllDates) {
         if (showAllDates) {
@@ -103,10 +143,10 @@ fun HistoryScreen(
 
     Column(modifier = modifier.fillMaxSize()) {
         val chipColors = FilterChipDefaults.filterChipColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.56f),
             labelColor = MaterialTheme.colorScheme.onSurface,
             iconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.82f),
             selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
             selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
         )
@@ -117,6 +157,29 @@ fun HistoryScreen(
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            if (selectableItems.isNotEmpty()) {
+                FilterChip(
+                    selected = false,
+                    onClick = openCreateMovementFlow,
+                    colors = chipColors,
+                    border = FilterChipDefaults.filterChipBorder(
+                        enabled = true,
+                        selected = false,
+                        borderColor = MaterialTheme.colorScheme.outlineVariant,
+                    ),
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Filled.Add,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    },
+                    label = { Text("Tambah Mutasi") },
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .testTag("history_add_movement_chip"),
+                )
+            }
             if (onOpenCalendar != null) {
                 FilterChip(
                     selected = false,
@@ -248,6 +311,23 @@ fun HistoryScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 textAlign = TextAlign.Center,
                             )
+                            if (selectableItems.isNotEmpty()) {
+                                FilledTonalButton(
+                                    onClick = openCreateMovementFlow,
+                                    shape = fluentControlShape(defaultRadius = 14.dp, fluentRadius = 6.dp),
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .testTag("history_empty_add_movement_button"),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Add,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("Tambah Mutasi")
+                                }
+                            }
                         }
                     }
                 } else {
@@ -298,6 +378,141 @@ fun HistoryScreen(
             },
         )
     }
+
+    if (showItemPickerForNewMovement && selectableItems.isNotEmpty()) {
+        HistoryMovementItemPickerDialog(
+            items = selectableItems,
+            useSackUnit = useSackUnit,
+            onDismiss = { showItemPickerForNewMovement = false },
+            onSelectItem = { picked ->
+                showItemPickerForNewMovement = false
+                adjustingItem = picked
+            },
+        )
+    }
+
+    val activeAdjustItem = adjustingItem
+    if (activeAdjustItem != null) {
+        StockAdjustDialog(
+            item = activeAdjustItem,
+            initialType = MovementType.IN,
+            isSaving = isSaving,
+            useSackUnit = useSackUnit,
+            sackWeightKg = sackWeightKg,
+            initialDayKey = activeDayKey,
+            onDismiss = { if (!isSaving) adjustingItem = null },
+            onConfirm = { type, delta, note, transactionDate ->
+                onAdjustStock(
+                    activeAdjustItem,
+                    type,
+                    delta,
+                    note,
+                    transactionDate,
+                ) {
+                    adjustingItem = null
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun HistoryMovementItemPickerDialog(
+    items: List<StockItem>,
+    useSackUnit: Boolean,
+    onDismiss: () -> Unit,
+    onSelectItem: (StockItem) -> Unit,
+) {
+    val dialogShape = fluentDialogShape()
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        shape = dialogShape,
+        tonalElevation = fluentDialogElevation(),
+        containerColor = fluentDialogContainerColor(MaterialTheme.colorScheme.surfaceContainerHigh),
+        titleContentColor = MaterialTheme.colorScheme.onSurface,
+        textContentColor = MaterialTheme.colorScheme.onSurface,
+        modifier = Modifier.fluentDialogBorderModifier(dialogShape),
+        title = {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = "Pilih Barang Mutasi",
+                    style = MaterialTheme.typography.titleLarge,
+                )
+                Text(
+                    text = "Pilih barang yang akan dicatat mutasi stoknya.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        },
+        text = {
+            CompositionLocalProvider(LocalInsideOverlayWindow provides true) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 360.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    items.forEach { item ->
+                        val rowShape = fluentControlShape(defaultRadius = 12.dp, fluentRadius = 6.dp)
+                        Surface(
+                            shape = rowShape,
+                            color = fluentCardContainerColor(MaterialTheme.colorScheme.surfaceContainerLow),
+                            border = fluentCardBorder(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .clip(rowShape)
+                                .clickable { onSelectItem(item) }
+                                .testTag("history_pick_item_${item.id}"),
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                                ) {
+                                    Text(
+                                        text = item.name,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Text(
+                                        text = if (item.isFinishedGood) "Bahan Jadi" else "Bahan Baku",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    text = formatStockDisplay(item.quantity, item.extraKg, useSackUnit),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = {
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.heightIn(min = 48.dp),
+            ) {
+                Text("Batal")
+            }
+        },
+    )
 }
 
 @Composable
@@ -329,14 +544,17 @@ private fun HistoryMovementCard(
         else -> deltaText
     }
 
+    val movementCardShape = fluentCardShape(defaultRadius = 18.dp, fluentRadius = 8.dp)
     Card(
-        shape = fluentCardShape(defaultRadius = 18.dp, fluentRadius = 8.dp),
+        shape = movementCardShape,
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            containerColor = fluentCardContainerColor(MaterialTheme.colorScheme.surfaceContainerLow),
             contentColor = MaterialTheme.colorScheme.onSurface,
         ),
         border = fluentCardBorder(),
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .glassBlur(shape = movementCardShape),
     ) {
         Row(
             modifier = Modifier
@@ -347,7 +565,7 @@ private fun HistoryMovementCard(
         ) {
             Surface(
                 shape = CircleShape,
-                color = bgColor,
+                color = bgColor.copy(alpha = 0.62f),
                 modifier = Modifier.size(42.dp),
             ) {
                 Box(contentAlignment = Alignment.Center) {

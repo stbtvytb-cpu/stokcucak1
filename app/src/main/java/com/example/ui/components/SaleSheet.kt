@@ -37,6 +37,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -64,6 +65,9 @@ import com.example.ui.screens.resolveWriteTimestamp
 import com.example.ui.screens.timestampToDayKey
 import com.example.ui.screens.todayCalendarDayKey
 import com.google.firebase.Timestamp
+import com.example.ui.theme.LocalInsideOverlayWindow
+import com.example.ui.theme.clearOnPress
+import com.example.ui.theme.fluentCardContainerColor
 import com.example.ui.theme.fluentCardShape
 import com.example.ui.theme.fluentControlShape
 import com.example.ui.theme.fluentDialogBorderModifier
@@ -74,6 +78,7 @@ import com.example.ui.theme.fluentSheetBorderModifier
 import com.example.ui.theme.fluentSheetContainerColor
 import com.example.ui.theme.fluentSheetShape
 import com.example.ui.theme.fluentSurfaceBorder
+import com.example.ui.theme.glassTextFieldColors
 import kotlin.math.roundToLong
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -82,10 +87,15 @@ fun SaleFormSheet(
     finishedItems: List<StockItem>,
     totalRawKg: Double,
     isSaving: Boolean,
+    initialDayKey: CalendarDayKey = todayCalendarDayKey(),
     onDismiss: () -> Unit,
     onGoToProduction: () -> Unit,
-    onConfirm: (item: StockItem, quantity: Long, unitPrice: Long, note: String) -> Unit,
+    onConfirm: (item: StockItem, quantity: Long, unitPrice: Long, note: String, transactionDate: Timestamp?) -> Unit,
 ) {
+    val todayKey = rememberCurrentDayKey()
+    var selectedDayKey by remember(initialDayKey) {
+        mutableStateOf(if (initialDayKey > todayKey) todayKey else initialDayKey)
+    }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var selectedItem by remember(finishedItems) {
         mutableStateOf(finishedItems.firstOrNull())
@@ -114,80 +124,83 @@ fun SaleFormSheet(
         contentColor = MaterialTheme.colorScheme.onSurface,
         modifier = Modifier.fluentSheetBorderModifier(sheetShape),
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
+        CompositionLocalProvider(LocalInsideOverlayWindow provides true) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = 28.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Text(
-                    text = "Input Penjualan",
-                    style = MaterialTheme.typography.titleLarge,
-                )
-                IconButton(onClick = onDismiss) {
-                    Icon(Icons.Filled.Close, contentDescription = "Tutup input penjualan")
-                }
-            }
-
-            if (finishedItems.isEmpty()) {
-                val emptyCardShape = fluentCardShape(defaultRadius = 16.dp, fluentRadius = 8.dp)
-                Surface(
-                    shape = emptyCardShape,
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .fluentSurfaceBorder(emptyCardShape),
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        Text(
-                            text = "Belum ada bahan jadi yang tersedia untuk dijual. Tambahkan produk di menu Bahan Jadi terlebih dahulu.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        FilledTonalButton(
-                            onClick = onGoToProduction,
-                            shape = fluentControlShape(defaultRadius = 12.dp, fluentRadius = 6.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(48.dp)
-                                .testTag("sale_go_to_production_button"),
-                        ) {
-                            Icon(Icons.Filled.Factory, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text("Buka Menu Bahan Jadi")
-                        }
+                    Text(
+                        text = "Input Penjualan",
+                        style = MaterialTheme.typography.titleLarge,
+                    )
+                    IconButton(onClick = onDismiss) {
+                        Icon(Icons.Filled.Close, contentDescription = "Tutup input penjualan")
                     }
                 }
-            } else {
-                ExposedDropdownMenuBox(
-                    expanded = dropdownExpanded,
-                    onExpandedChange = { dropdownExpanded = !dropdownExpanded },
-                ) {
-                    OutlinedTextField(
-                        value = selectedItem?.let {
-                            "${it.name} (${formatRupiah(it.price)})"
-                        }.orEmpty(),
-                        onValueChange = {},
-                        readOnly = true,
-                        label = { Text("Bahan Jadi yang Dijual *") },
-                        trailingIcon = {
-                            ExposedDropdownMenuDefaults.TrailingIcon(expanded = dropdownExpanded)
-                        },
+
+                if (finishedItems.isEmpty()) {
+                    val emptyCardShape = fluentCardShape(defaultRadius = 16.dp, fluentRadius = 8.dp)
+                    Surface(
+                        shape = emptyCardShape,
+                        color = fluentCardContainerColor(MaterialTheme.colorScheme.surfaceContainerLow),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, enabled = true)
-                            .testTag("sale_item_dropdown"),
-                    )
+                            .fluentSurfaceBorder(emptyCardShape),
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Text(
+                                text = "Belum ada bahan jadi yang tersedia untuk dijual. Tambahkan produk di menu Bahan Jadi terlebih dahulu.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            FilledTonalButton(
+                                onClick = onGoToProduction,
+                                shape = fluentControlShape(defaultRadius = 12.dp, fluentRadius = 6.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(48.dp)
+                                    .testTag("sale_go_to_production_button"),
+                            ) {
+                                Icon(Icons.Filled.Factory, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(8.dp))
+                                Text("Buka Menu Bahan Jadi")
+                            }
+                        }
+                    }
+                } else {
+                    ExposedDropdownMenuBox(
+                        expanded = dropdownExpanded,
+                        onExpandedChange = { dropdownExpanded = !dropdownExpanded },
+                    ) {
+                        OutlinedTextField(
+                            value = selectedItem?.let {
+                                "${it.name} (${formatRupiah(it.price)})"
+                            }.orEmpty(),
+                            onValueChange = {},
+                            readOnly = true,
+                            label = { Text("Bahan Jadi yang Dijual *") },
+                            trailingIcon = {
+                                ExposedDropdownMenuDefaults.TrailingIcon(expanded = dropdownExpanded)
+                            },
+                            shape = fluentControlShape(defaultRadius = 12.dp, fluentRadius = 6.dp),
+                            colors = glassTextFieldColors(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, enabled = true)
+                                .testTag("sale_item_dropdown"),
+                        )
 
                     ExposedDropdownMenu(
                         expanded = dropdownExpanded,
@@ -228,7 +241,7 @@ fun SaleFormSheet(
                 val stockPreviewShape = fluentCardShape(defaultRadius = 12.dp, fluentRadius = 6.dp)
                 Surface(
                     shape = stockPreviewShape,
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    color = fluentCardContainerColor(MaterialTheme.colorScheme.surfaceContainerLow),
                     modifier = Modifier
                         .fillMaxWidth()
                         .fluentSurfaceBorder(stockPreviewShape),
@@ -274,8 +287,18 @@ fun SaleFormSheet(
                         suffix = { Text("kg") },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        shape = fluentControlShape(defaultRadius = 12.dp, fluentRadius = 6.dp),
+                        colors = glassTextFieldColors(),
                         modifier = Modifier
                             .weight(0.95f)
+                            .clearOnPress(
+                                value = quantityText,
+                                enabled = !isSaving,
+                                onClear = {
+                                    quantityText = ""
+                                    validationError = null
+                                },
+                            )
                             .testTag("sale_quantity_input"),
                     )
 
@@ -289,8 +312,18 @@ fun SaleFormSheet(
                         prefix = { Text("Rp ") },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        shape = fluentControlShape(defaultRadius = 12.dp, fluentRadius = 6.dp),
+                        colors = glassTextFieldColors(),
                         modifier = Modifier
                             .weight(1.25f)
+                            .clearOnPress(
+                                value = unitPriceText,
+                                enabled = !isSaving,
+                                onClear = {
+                                    unitPriceText = ""
+                                    validationError = null
+                                },
+                            )
                             .testTag("sale_unit_price_input"),
                     )
                 }
@@ -298,7 +331,7 @@ fun SaleFormSheet(
                 val totalPreviewShape = fluentCardShape(defaultRadius = 14.dp, fluentRadius = 8.dp)
                 Surface(
                     shape = totalPreviewShape,
-                    color = MaterialTheme.colorScheme.primaryContainer,
+                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.78f),
                     contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -346,9 +379,27 @@ fun SaleFormSheet(
                     label = { Text("Pembeli / Catatan (opsional)") },
                     placeholder = { Text("Contoh: Pak Budi / Tunai") },
                     singleLine = true,
+                    shape = fluentControlShape(defaultRadius = 12.dp, fluentRadius = 6.dp),
+                    colors = glassTextFieldColors(),
                     modifier = Modifier
                         .fillMaxWidth()
+                        .clearOnPress(
+                            value = note,
+                            enabled = !isSaving,
+                            onClear = {
+                                note = ""
+                                validationError = null
+                            },
+                        )
                         .testTag("sale_note_input"),
+                )
+
+                TransactionDateField(
+                    selectedDayKey = selectedDayKey,
+                    todayKey = todayKey,
+                    onSelectDayKey = { selectedDayKey = it },
+                    enabled = !isSaving,
+                    testTag = "sale_form_date_picker",
                 )
 
                 if (validationError != null) {
@@ -381,7 +432,13 @@ fun SaleFormSheet(
                         }
 
                         if (validationError == null && target != null && qty != null && price != null) {
-                            onConfirm(target, qty, price, note.trim())
+                            onConfirm(
+                                target,
+                                qty,
+                                price,
+                                note.trim(),
+                                resolveWriteTimestamp(selectedDayKey, todayKey),
+                            )
                         }
                     },
                     enabled = !isSaving,
@@ -399,6 +456,7 @@ fun SaleFormSheet(
                     )
                 }
             }
+        }
         }
     }
 }
@@ -442,22 +500,23 @@ fun QuickSalePriceDialog(
             )
         },
         text = {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                if (queuedPrices.isNotEmpty()) {
-                    val queueShape = fluentCardShape(defaultRadius = 12.dp, fluentRadius = 6.dp)
-                    Surface(
-                        shape = queueShape,
-                        color = MaterialTheme.colorScheme.surfaceContainerLow,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .fluentSurfaceBorder(queueShape)
-                            .testTag("quick_sale_queued_list"),
-                    ) {
+            CompositionLocalProvider(LocalInsideOverlayWindow provides true) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    if (queuedPrices.isNotEmpty()) {
+                        val queueShape = fluentCardShape(defaultRadius = 12.dp, fluentRadius = 6.dp)
+                        Surface(
+                            shape = queueShape,
+                            color = fluentCardContainerColor(MaterialTheme.colorScheme.surfaceContainerLow),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .fluentSurfaceBorder(queueShape)
+                                .testTag("quick_sale_queued_list"),
+                        ) {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -523,8 +582,18 @@ fun QuickSalePriceDialog(
                         prefix = { Text("Rp ") },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        shape = fluentControlShape(defaultRadius = 12.dp, fluentRadius = 6.dp),
+                        colors = glassTextFieldColors(),
                         modifier = Modifier
                             .weight(1f)
+                            .clearOnPress(
+                                value = priceText,
+                                enabled = !isSaving,
+                                onClear = {
+                                    priceText = ""
+                                    validationError = null
+                                },
+                            )
                             .testTag("quick_sale_price_input"),
                     )
 
@@ -591,6 +660,7 @@ fun QuickSalePriceDialog(
                         color = MaterialTheme.colorScheme.error,
                     )
                 }
+            }
             }
         },
         confirmButton = {
@@ -719,39 +789,50 @@ fun EditSaleDialog(
             )
         },
         text = {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+            CompositionLocalProvider(LocalInsideOverlayWindow provides true) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    OutlinedTextField(
-                        value = quantityText,
-                        onValueChange = { input ->
-                            val sanitized = sanitizeDecimalKgInput(input)
-                            quantityText = sanitized
-                            val newQty = parseDecimalKgInput(sanitized)
-                            val currentPrice = unitPriceText.toLongOrNull()
-                            if (newQty != null && newQty > 0.0 && currentPrice != null) {
-                                totalPriceText = kotlin.math.round(newQty * currentPrice.toDouble())
-                                    .toLong()
-                                    .coerceAtLeast(0L)
-                                    .toString()
-                            }
-                            validationError = null
-                        },
-                        label = { Text("Jumlah (kg)") },
-                        suffix = { Text("kg") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
-                        modifier = Modifier
-                            .weight(0.9f)
-                            .testTag("edit_sale_quantity_input"),
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        OutlinedTextField(
+                            value = quantityText,
+                            onValueChange = { input ->
+                                val sanitized = sanitizeDecimalKgInput(input)
+                                quantityText = sanitized
+                                val newQty = parseDecimalKgInput(sanitized)
+                                val currentPrice = unitPriceText.toLongOrNull()
+                                if (newQty != null && newQty > 0.0 && currentPrice != null) {
+                                    totalPriceText = kotlin.math.round(newQty * currentPrice.toDouble())
+                                        .toLong()
+                                        .coerceAtLeast(0L)
+                                        .toString()
+                                }
+                                validationError = null
+                            },
+                            label = { Text("Jumlah (kg)") },
+                            suffix = { Text("kg") },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
+                            shape = fluentControlShape(defaultRadius = 12.dp, fluentRadius = 6.dp),
+                            colors = glassTextFieldColors(),
+                            modifier = Modifier
+                                .weight(0.9f)
+                                .clearOnPress(
+                                    value = quantityText,
+                                    enabled = !isSaving,
+                                    onClear = {
+                                        quantityText = ""
+                                        validationError = null
+                                    },
+                                )
+                                .testTag("edit_sale_quantity_input"),
+                        )
 
                     OutlinedTextField(
                         value = unitPriceText,
@@ -772,8 +853,18 @@ fun EditSaleDialog(
                         prefix = { Text("Rp ") },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        shape = fluentControlShape(defaultRadius = 12.dp, fluentRadius = 6.dp),
+                        colors = glassTextFieldColors(),
                         modifier = Modifier
                             .weight(1.1f)
+                            .clearOnPress(
+                                value = unitPriceText,
+                                enabled = !isSaving,
+                                onClear = {
+                                    unitPriceText = ""
+                                    validationError = null
+                                },
+                            )
                             .testTag("edit_sale_price_input"),
                     )
                 }
@@ -796,8 +887,18 @@ fun EditSaleDialog(
                     prefix = { Text("Rp ") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    shape = fluentControlShape(defaultRadius = 12.dp, fluentRadius = 6.dp),
+                    colors = glassTextFieldColors(),
                     modifier = Modifier
                         .fillMaxWidth()
+                        .clearOnPress(
+                            value = totalPriceText,
+                            enabled = !isSaving,
+                            onClear = {
+                                totalPriceText = ""
+                                validationError = null
+                            },
+                        )
                         .testTag("edit_sale_total_input"),
                 )
 
@@ -805,7 +906,7 @@ fun EditSaleDialog(
                     val infoShape = fluentCardShape(defaultRadius = 12.dp, fluentRadius = 6.dp)
                     Surface(
                         shape = infoShape,
-                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        color = fluentCardContainerColor(MaterialTheme.colorScheme.surfaceContainerLow),
                         modifier = Modifier
                             .fillMaxWidth()
                             .fluentSurfaceBorder(infoShape),
@@ -841,8 +942,18 @@ fun EditSaleDialog(
                     label = { Text("Keterangan") },
                     placeholder = { Text("Isi keterangan manual...") },
                     singleLine = true,
+                    shape = fluentControlShape(defaultRadius = 12.dp, fluentRadius = 6.dp),
+                    colors = glassTextFieldColors(),
                     modifier = Modifier
                         .fillMaxWidth()
+                        .clearOnPress(
+                            value = noteText,
+                            enabled = !isSaving,
+                            onClear = {
+                                noteText = ""
+                                validationError = null
+                            },
+                        )
                         .testTag("edit_sale_note_input"),
                 )
 
@@ -861,6 +972,7 @@ fun EditSaleDialog(
                         color = MaterialTheme.colorScheme.error,
                     )
                 }
+            }
             }
         },
         confirmButton = {
@@ -949,69 +1061,101 @@ fun ExpenseFormDialog(
             )
         },
         text = {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                OutlinedTextField(
-                    value = titleText,
-                    onValueChange = { input ->
-                        if (input.length <= 100) titleText = input
-                        validationError = null
-                    },
-                    label = { Text("Nama Pengeluaran *") },
-                    placeholder = { Text("Contoh: Plastik, Listrik, Ongkos") },
-                    singleLine = true,
+            CompositionLocalProvider(LocalInsideOverlayWindow provides true) {
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .testTag("expense_title_input"),
-                )
-
-                OutlinedTextField(
-                    value = amountText,
-                    onValueChange = { input ->
-                        amountText = input.filter { it.isDigit() }
-                        validationError = null
-                    },
-                    label = { Text("Nominal (Rp) *") },
-                    prefix = { Text("Rp ") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("expense_amount_input"),
-                )
-
-                OutlinedTextField(
-                    value = noteText,
-                    onValueChange = { input ->
-                        if (input.length <= 250) noteText = input
-                        validationError = null
-                    },
-                    label = { Text("Keterangan") },
-                    placeholder = { Text("Catatan tambahan (opsional)") },
-                    singleLine = true,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("expense_note_input"),
-                )
-
-                TransactionDateField(
-                    selectedDayKey = selectedDayKey,
-                    todayKey = todayKey,
-                    onSelectDayKey = { selectedDayKey = it },
-                    enabled = !isSaving,
-                    testTag = "expense_date_picker",
-                )
-
-                if (validationError != null) {
-                    Text(
-                        text = validationError.orEmpty(),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error,
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    OutlinedTextField(
+                        value = titleText,
+                        onValueChange = { input ->
+                            if (input.length <= 100) titleText = input
+                            validationError = null
+                        },
+                        label = { Text("Nama Pengeluaran *") },
+                        placeholder = { Text("Contoh: Plastik, Listrik, Ongkos") },
+                        singleLine = true,
+                        shape = fluentControlShape(defaultRadius = 12.dp, fluentRadius = 6.dp),
+                        colors = glassTextFieldColors(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clearOnPress(
+                                value = titleText,
+                                enabled = !isSaving,
+                                onClear = {
+                                    titleText = ""
+                                    validationError = null
+                                },
+                            )
+                            .testTag("expense_title_input"),
                     )
+
+                    OutlinedTextField(
+                        value = amountText,
+                        onValueChange = { input ->
+                            amountText = input.filter { it.isDigit() }
+                            validationError = null
+                        },
+                        label = { Text("Nominal (Rp) *") },
+                        prefix = { Text("Rp ") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        shape = fluentControlShape(defaultRadius = 12.dp, fluentRadius = 6.dp),
+                        colors = glassTextFieldColors(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clearOnPress(
+                                value = amountText,
+                                enabled = !isSaving,
+                                onClear = {
+                                    amountText = ""
+                                    validationError = null
+                                },
+                            )
+                            .testTag("expense_amount_input"),
+                    )
+
+                    OutlinedTextField(
+                        value = noteText,
+                        onValueChange = { input ->
+                            if (input.length <= 250) noteText = input
+                            validationError = null
+                        },
+                        label = { Text("Keterangan") },
+                        placeholder = { Text("Catatan tambahan (opsional)") },
+                        singleLine = true,
+                        shape = fluentControlShape(defaultRadius = 12.dp, fluentRadius = 6.dp),
+                        colors = glassTextFieldColors(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clearOnPress(
+                                value = noteText,
+                                enabled = !isSaving,
+                                onClear = {
+                                    noteText = ""
+                                    validationError = null
+                                },
+                            )
+                            .testTag("expense_note_input"),
+                    )
+
+                    TransactionDateField(
+                        selectedDayKey = selectedDayKey,
+                        todayKey = todayKey,
+                        onSelectDayKey = { selectedDayKey = it },
+                        enabled = !isSaving,
+                        testTag = "expense_date_picker",
+                    )
+
+                    if (validationError != null) {
+                        Text(
+                            text = validationError.orEmpty(),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
                 }
             }
         },

@@ -6,9 +6,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -21,27 +18,17 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CalendarMonth
-import androidx.compose.material.icons.filled.EditCalendar
-import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.PointOfSale
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -65,9 +52,11 @@ import com.example.ui.screens.formatFullIndonesianDate
 import com.example.ui.screens.formatRelativeDayLabel
 import com.example.ui.screens.shiftCalendarDay
 import com.example.ui.theme.fluentCardBorder
+import com.example.ui.theme.fluentCardContainerColor
 import com.example.ui.theme.fluentCardShape
 import com.example.ui.theme.fluentControlShape
 import com.example.ui.theme.fluentSurfaceBorder
+import com.example.ui.theme.glassBlur
 
 @Composable
 fun DashboardDaySummaryCard(
@@ -80,13 +69,14 @@ fun DashboardDaySummaryCard(
     val isPast = selectedDayKey < todayKey
     val isSurplus = daySummary.profit >= 0L
 
+    val summaryCardShape = fluentCardShape(defaultRadius = 22.dp, fluentRadius = 8.dp)
     Card(
-        shape = fluentCardShape(defaultRadius = 22.dp, fluentRadius = 8.dp),
+        shape = summaryCardShape,
         colors = CardDefaults.cardColors(
             containerColor = if (isPast) {
-                MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.36f)
+                MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.34f)
             } else {
-                MaterialTheme.colorScheme.surfaceContainerLow
+                fluentCardContainerColor(MaterialTheme.colorScheme.surfaceContainerLow)
             },
             contentColor = MaterialTheme.colorScheme.onSurface,
         ),
@@ -97,6 +87,7 @@ fun DashboardDaySummaryCard(
         },
         modifier = modifier
             .fillMaxWidth()
+            .glassBlur(shape = summaryCardShape)
             .testTag("dashboard_today_summary_card"),
     ) {
         Column(
@@ -217,23 +208,15 @@ fun DashboardDaySummaryCard(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun DashboardDateTrackerCard(
     selectedDayKey: CalendarDayKey,
     todayKey: CalendarDayKey,
     dayBuckets: Map<CalendarDayKey, CalendarDayBucket>,
     onSelectDayKey: (CalendarDayKey) -> Unit,
-    onOpenCalendar: () -> Unit,
-    onOpenSalesForDay: (() -> Unit)? = null,
-    onAddExpenseForDay: (() -> Unit)? = null,
-    onOpenHistoryForDay: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     var showDatePicker by remember { mutableStateOf(false) }
-    val yesterdayKey = remember(todayKey) { shiftCalendarDay(todayKey, -1) }
-    val isToday = selectedDayKey == todayKey
-    val isYesterday = selectedDayKey == yesterdayKey
     val isPast = selectedDayKey < todayKey
 
     val windowEndDay = remember(selectedDayKey, todayKey) {
@@ -251,19 +234,14 @@ fun DashboardDateTrackerCard(
         }
     }
 
-    val statusBadgeText = when {
-        isToday -> "Hari Ini"
-        isYesterday -> "Kemarin"
-        else -> "Terdahulu"
-    }
-
+    val trackerCardShape = fluentCardShape(defaultRadius = 22.dp, fluentRadius = 8.dp)
     Card(
-        shape = fluentCardShape(defaultRadius = 22.dp, fluentRadius = 8.dp),
+        shape = trackerCardShape,
         colors = CardDefaults.cardColors(
             containerColor = if (isPast) {
-                MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.36f)
+                MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.34f)
             } else {
-                MaterialTheme.colorScheme.surfaceContainerLow
+                fluentCardContainerColor(MaterialTheme.colorScheme.surfaceContainerLow)
             },
             contentColor = MaterialTheme.colorScheme.onSurface,
         ),
@@ -274,6 +252,7 @@ fun DashboardDateTrackerCard(
         },
         modifier = modifier
             .fillMaxWidth()
+            .glassBlur(shape = trackerCardShape)
             .testTag("dashboard_date_tracker_card"),
     ) {
         Column(
@@ -282,100 +261,15 @@ fun DashboardDateTrackerCard(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            // Card Header
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.weight(1f),
-                ) {
-                    Surface(
-                        shape = fluentControlShape(defaultRadius = 10.dp, fluentRadius = 6.dp),
-                        color = if (isPast) {
-                            MaterialTheme.colorScheme.secondaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.primaryContainer
-                        },
-                        modifier = Modifier.size(34.dp),
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = Icons.Filled.EditCalendar,
-                                contentDescription = "Tracking tanggal",
-                                tint = if (isPast) {
-                                    MaterialTheme.colorScheme.onSecondaryContainer
-                                } else {
-                                    MaterialTheme.colorScheme.onPrimaryContainer
-                                },
-                                modifier = Modifier.size(18.dp),
-                            )
-                        }
-                    }
-                    Column {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            Text(
-                                text = "Tracking Tanggal",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                            )
-                            Surface(
-                                shape = fluentControlShape(defaultRadius = 8.dp, fluentRadius = 4.dp),
-                                color = if (isPast) {
-                                    MaterialTheme.colorScheme.secondary
-                                } else {
-                                    MaterialTheme.colorScheme.primaryContainer
-                                },
-                            ) {
-                                Text(
-                                    text = statusBadgeText,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = if (isPast) {
-                                        MaterialTheme.colorScheme.onSecondary
-                                    } else {
-                                        MaterialTheme.colorScheme.onPrimaryContainer
-                                    },
-                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
-                                )
-                            }
-                        }
-                        Text(
-                            text = if (isPast) {
-                                "Menampilkan & mengedit data tanggal terpilih"
-                            } else {
-                                "Pantau aktivitas harian & tanggal sebelumnya"
-                            },
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
-                TextButton(
-                    onClick = onOpenCalendar,
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                    modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .testTag("dashboard_tracker_open_calendar"),
-                ) {
-                    Text("Kalender")
-                }
-            }
-
             // Active Date Navigator Row (< Tanggal >)
+            val navigatorShape = fluentControlShape(defaultRadius = 14.dp, fluentRadius = 6.dp)
             Surface(
-                shape = fluentControlShape(defaultRadius = 14.dp, fluentRadius = 6.dp),
-                color = MaterialTheme.colorScheme.surfaceContainer,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
-                modifier = Modifier.fillMaxWidth(),
+                shape = navigatorShape,
+                color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.52f),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .glassBlur(shape = navigatorShape),
             ) {
                 Row(
                     modifier = Modifier
@@ -458,9 +352,9 @@ fun DashboardDateTrackerCard(
                     val hasExpenses = (bucket?.expenseCount ?: 0) > 0
 
                     val containerColor = when {
-                        isSelected -> MaterialTheme.colorScheme.primary
-                        isCurrentToday -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
-                        else -> MaterialTheme.colorScheme.surfaceContainer
+                        isSelected -> MaterialTheme.colorScheme.primary.copy(alpha = 0.88f)
+                        isCurrentToday -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.58f)
+                        else -> MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.52f)
                     }
                     val contentColor = when {
                         isSelected -> MaterialTheme.colorScheme.onPrimary
@@ -480,7 +374,7 @@ fun DashboardDateTrackerCard(
                         modifier = Modifier
                             .width(52.dp)
                             .heightIn(min = 64.dp)
-                            .clip(dayPillShape)
+                            .glassBlur(shape = dayPillShape)
                             .clickable { onSelectDayKey(dayKey) }
                             .testTag("dashboard_strip_day_${dayKey.year}_${dayKey.month0 + 1}_${dayKey.day}"),
                     ) {
@@ -547,110 +441,6 @@ fun DashboardDateTrackerCard(
                 }
             }
 
-            // Quick Date Chips
-            val chipColors = FilterChipDefaults.filterChipColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                labelColor = MaterialTheme.colorScheme.onSurface,
-                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
-            )
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                FilterChip(
-                    selected = isToday,
-                    onClick = { onSelectDayKey(todayKey) },
-                    colors = chipColors,
-                    label = { Text("Hari Ini") },
-                    modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .testTag("dashboard_tracker_today_chip"),
-                )
-                FilterChip(
-                    selected = isYesterday,
-                    onClick = { onSelectDayKey(yesterdayKey) },
-                    colors = chipColors,
-                    label = { Text("Kemarin") },
-                    modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .testTag("dashboard_tracker_yesterday_chip"),
-                )
-                FilterChip(
-                    selected = !isToday && !isYesterday,
-                    onClick = { showDatePicker = true },
-                    colors = chipColors,
-                    label = { Text("Pilih Tanggal") },
-                    modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .testTag("dashboard_tracker_calendar_chip"),
-                )
-            }
-
-            // Quick Action Buttons for Tracked Date
-            if (selectedDayKey <= todayKey &&
-                (onOpenSalesForDay != null || onAddExpenseForDay != null || onOpenHistoryForDay != null)
-            ) {
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    if (onOpenSalesForDay != null) {
-                        FilledTonalButton(
-                            onClick = onOpenSalesForDay,
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                            shape = fluentControlShape(defaultRadius = 12.dp, fluentRadius = 6.dp),
-                            modifier = Modifier
-                                .heightIn(min = 48.dp)
-                                .testTag("dashboard_tracker_sales_action"),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.PointOfSale,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp),
-                            )
-                            Spacer(Modifier.width(6.dp))
-                            Text("Penjualan")
-                        }
-                    }
-                    if (onAddExpenseForDay != null) {
-                        OutlinedButton(
-                            onClick = onAddExpenseForDay,
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                            shape = fluentControlShape(defaultRadius = 12.dp, fluentRadius = 6.dp),
-                            modifier = Modifier
-                                .heightIn(min = 48.dp)
-                                .testTag("dashboard_tracker_add_expense_action"),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.Add,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp),
-                            )
-                            Spacer(Modifier.width(4.dp))
-                            Text("Biaya")
-                        }
-                    }
-                    if (onOpenHistoryForDay != null) {
-                        OutlinedButton(
-                            onClick = onOpenHistoryForDay,
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                            shape = fluentControlShape(defaultRadius = 12.dp, fluentRadius = 6.dp),
-                            modifier = Modifier
-                                .heightIn(min = 48.dp)
-                                .testTag("dashboard_tracker_history_action"),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.History,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp),
-                            )
-                            Spacer(Modifier.width(4.dp))
-                            Text("Mutasi")
-                        }
-                    }
-                }
-            }
         }
     }
 
@@ -675,7 +465,7 @@ private fun SummaryMetricTile(
     valueColor: Color,
     valueStyle: TextStyle,
     modifier: Modifier = Modifier,
-    containerColor: Color = MaterialTheme.colorScheme.surfaceContainer,
+    containerColor: Color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.56f),
 ) {
     val cellShape = fluentCardShape(defaultRadius = 16.dp, fluentRadius = 6.dp)
     Surface(

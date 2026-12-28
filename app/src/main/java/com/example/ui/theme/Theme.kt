@@ -5,6 +5,9 @@ import androidx.annotation.DrawableRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
@@ -12,20 +15,31 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Shapes
+import androidx.compose.material3.TextFieldColors
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
@@ -39,13 +53,19 @@ import com.example.data.AppSettings
 import com.example.data.GradientPreset
 import com.example.data.ImageBackgroundPreset
 import com.example.data.ThemeMode
+import dev.chrisbanes.haze.HazeInput
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.blur.HazeBlurStyle
+import dev.chrisbanes.haze.blur.hazeBlur
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 import java.io.File
 
 private val DarkColorScheme = darkColorScheme(
-    primary = DarkChampagnePrimary,
-    onPrimary = DarkOnChampagnePrimary,
-    primaryContainer = DarkChampagneContainer,
-    onPrimaryContainer = DarkOnChampagneContainer,
+    primary = DarkForestPrimary,
+    onPrimary = DarkOnForestPrimary,
+    primaryContainer = DarkForestContainer,
+    onPrimaryContainer = DarkOnForestContainer,
     secondary = DarkAmberSecondary,
     onSecondary = DarkOnAmberSecondary,
     secondaryContainer = DarkAmberContainer,
@@ -74,8 +94,8 @@ private val DarkColorScheme = darkColorScheme(
 private val LightColorScheme = lightColorScheme(
     primary = ForestPrimary,
     onPrimary = OnForestPrimary,
-    primaryContainer = ChampagnePrimaryContainer,
-    onPrimaryContainer = OnChampagnePrimaryContainer,
+    primaryContainer = SagePrimaryContainer,
+    onPrimaryContainer = OnSagePrimaryContainer,
     secondary = TerracottaSecondary,
     onSecondary = OnTerracottaSecondary,
     secondaryContainer = WarmAmberContainer,
@@ -114,39 +134,52 @@ val FluentShapes = Shapes(
 )
 
 val LocalFluentDesignEnabled = staticCompositionLocalOf { false }
+val LocalHazeState = staticCompositionLocalOf<HazeState?> { null }
+val LocalInsideOverlayWindow = staticCompositionLocalOf { false }
 
 @Composable
-fun fluentCardBorder(selected: Boolean = false): BorderStroke? {
-    if (!LocalFluentDesignEnabled.current) return null
+fun glassBorder(selected: Boolean = false): BorderStroke {
     val isLight = MaterialTheme.colorScheme.background.luminance() > 0.5f
     val borderColor = when {
         selected -> MaterialTheme.colorScheme.primary
-        isLight -> Color.Black.copy(alpha = 0.14f)
-        else -> Color.White.copy(alpha = 0.18f)
+        isLight -> Color.White.copy(alpha = 0.72f)
+        else -> Color.White.copy(alpha = 0.22f)
     }
     return BorderStroke(width = if (selected) 1.5.dp else 1.dp, color = borderColor)
 }
 
 @Composable
-fun fluentDialogBorder(): BorderStroke? {
-    if (!LocalFluentDesignEnabled.current) return null
+fun fluentCardBorder(selected: Boolean = false): BorderStroke {
+    if (LocalFluentDesignEnabled.current) {
+        val isLight = MaterialTheme.colorScheme.background.luminance() > 0.5f
+        val borderColor = when {
+            selected -> MaterialTheme.colorScheme.primary
+            isLight -> Color.Black.copy(alpha = 0.14f)
+            else -> Color.White.copy(alpha = 0.22f)
+        }
+        return BorderStroke(width = if (selected) 1.5.dp else 1.dp, color = borderColor)
+    }
+    return glassBorder(selected = selected)
+}
+
+@Composable
+fun fluentDialogBorder(): BorderStroke {
     val isLight = MaterialTheme.colorScheme.background.luminance() > 0.5f
     val borderColor = if (isLight) {
-        Color.Black.copy(alpha = 0.16f)
+        Color.Black.copy(alpha = 0.14f)
     } else {
-        Color.White.copy(alpha = 0.22f)
+        Color.White.copy(alpha = 0.24f)
     }
     return BorderStroke(width = 1.dp, color = borderColor)
 }
 
 @Composable
-fun fluentSheetBorder(): BorderStroke? {
-    if (!LocalFluentDesignEnabled.current) return null
+fun fluentSheetBorder(): BorderStroke {
     val isLight = MaterialTheme.colorScheme.background.luminance() > 0.5f
     val borderColor = if (isLight) {
-        Color.Black.copy(alpha = 0.14f)
+        Color.Black.copy(alpha = 0.12f)
     } else {
-        Color.White.copy(alpha = 0.20f)
+        Color.White.copy(alpha = 0.22f)
     }
     return BorderStroke(width = 1.dp, color = borderColor)
 }
@@ -185,44 +218,148 @@ fun fluentSheetShape(defaultTopRadius: Dp = 24.dp): Shape {
 
 @Composable
 fun fluentCardContainerColor(baseColor: Color): Color {
-    if (!LocalFluentDesignEnabled.current) return baseColor
-    return baseColor.copy(alpha = (baseColor.alpha * 0.94f).coerceIn(0.68f, 1f))
+    val targetAlpha = if (LocalFluentDesignEnabled.current) 0.58f else 0.66f
+    return baseColor.copy(alpha = (baseColor.alpha * 0.92f).coerceIn(0.42f, targetAlpha))
 }
 
 @Composable
-fun fluentDialogContainerColor(baseColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh): Color {
-    if (!LocalFluentDesignEnabled.current) return baseColor
-    return baseColor.copy(alpha = 0.96f)
+fun fluentDialogContainerColor(baseColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh): Color =
+    baseColor.copy(alpha = 0.90f)
+
+@Composable
+fun fluentSheetContainerColor(baseColor: Color = MaterialTheme.colorScheme.surfaceContainerLow): Color =
+    baseColor.copy(alpha = 0.90f)
+
+@Composable
+fun fluentCardElevation(defaultElevation: Dp = 0.dp): Dp = 0.dp
+
+@Composable
+fun fluentDialogElevation(defaultElevation: Dp = 6.dp): Dp = 0.dp
+
+@Composable
+fun Modifier.glassBlur(
+    shape: Shape = fluentCardShape(),
+    blurRadius: Dp = 22.dp,
+    tintColor: Color? = null,
+    border: BorderStroke? = null,
+): Modifier {
+    val hazeState = if (LocalInsideOverlayWindow.current) null else LocalHazeState.current
+    val clipped = this.clip(shape)
+    val blurred = if (hazeState != null) {
+        val style = remember(blurRadius) {
+            HazeBlurStyle {
+                blurRadius(blurRadius)
+            }
+        }
+        clipped.hazeBlur(
+            input = HazeInput.Sources(hazeState),
+            style = style,
+        )
+    } else {
+        clipped
+    }
+    val tinted = if (tintColor != null) {
+        blurred.background(color = tintColor, shape = shape)
+    } else {
+        blurred
+    }
+    return if (border != null) {
+        tinted.border(border = border, shape = shape)
+    } else {
+        tinted
+    }
 }
 
 @Composable
-fun fluentSheetContainerColor(baseColor: Color = MaterialTheme.colorScheme.surfaceContainerLow): Color {
-    if (!LocalFluentDesignEnabled.current) return baseColor
-    return baseColor.copy(alpha = 0.96f)
+fun Modifier.glassBox(
+    shape: Shape = fluentControlShape(),
+    tintColor: Color = MaterialTheme.colorScheme.surfaceContainerLow,
+    border: BorderStroke? = glassBorder(),
+    blurRadius: Dp = 20.dp,
+): Modifier = this.glassBlur(
+    shape = shape,
+    blurRadius = blurRadius,
+    tintColor = tintColor,
+    border = border,
+)
+
+@Composable
+fun glassTextFieldColors(
+    containerAlpha: Float = 0.56f,
+): TextFieldColors {
+    val focusedContainer = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = (containerAlpha + 0.10f).coerceAtMost(0.84f))
+    val unfocusedContainer = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = containerAlpha)
+    return OutlinedTextFieldDefaults.colors(
+        focusedContainerColor = focusedContainer,
+        unfocusedContainerColor = unfocusedContainer,
+        disabledContainerColor = unfocusedContainer.copy(alpha = containerAlpha * 0.7f),
+        errorContainerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.45f),
+        focusedTextColor = MaterialTheme.colorScheme.onSurface,
+        unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
+        focusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        unfocusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        focusedLabelColor = MaterialTheme.colorScheme.primary,
+        unfocusedLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        focusedLeadingIconColor = MaterialTheme.colorScheme.primary,
+        unfocusedLeadingIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        focusedTrailingIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        unfocusedTrailingIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        focusedBorderColor = MaterialTheme.colorScheme.primary,
+        unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+    )
 }
 
 @Composable
-fun fluentCardElevation(defaultElevation: Dp = 0.dp): Dp =
-    if (LocalFluentDesignEnabled.current) 0.dp else defaultElevation
+fun Modifier.clearOnPress(
+    value: String,
+    enabled: Boolean = true,
+    onClear: () -> Unit,
+): Modifier {
+    val currentValue by rememberUpdatedState(value)
+    val currentOnClear by rememberUpdatedState(onClear)
+    var wasFocused by remember { mutableStateOf(false) }
 
-@Composable
-fun fluentDialogElevation(defaultElevation: Dp = 6.dp): Dp =
-    if (LocalFluentDesignEnabled.current) 0.dp else defaultElevation
+    return this
+        .onFocusChanged { focusState ->
+            if (enabled && focusState.isFocused && !wasFocused && currentValue.isNotEmpty()) {
+                currentOnClear()
+            }
+            wasFocused = focusState.isFocused
+        }
+        .pointerInput(enabled) {
+            if (!enabled) return@pointerInput
+            awaitEachGesture {
+                val down = awaitFirstDown(
+                    requireUnconsumed = false,
+                    pass = PointerEventPass.Initial,
+                )
+                val up = waitForUpOrCancellation(pass = PointerEventPass.Initial)
+                if (up != null && currentValue.isNotEmpty()) {
+                    val distance = (up.position - down.position).getDistance()
+                    if (distance <= viewConfiguration.touchSlop) {
+                        currentOnClear()
+                    }
+                }
+            }
+        }
+}
 
 @Composable
 fun Modifier.fluentSurfaceBorder(
     shape: Shape,
     selected: Boolean = false,
 ): Modifier {
-    val border = fluentCardBorder(selected = selected) ?: return this
-    return this.border(border = border, shape = shape)
+    val border = fluentCardBorder(selected = selected)
+    return this
+        .glassBlur(shape = shape, blurRadius = 22.dp)
+        .border(border = border, shape = shape)
 }
 
 @Composable
 fun Modifier.fluentDialogBorderModifier(
     shape: Shape = fluentDialogShape(),
 ): Modifier {
-    val border = fluentDialogBorder() ?: return this
+    val border = fluentDialogBorder()
     return this.border(border = border, shape = shape)
 }
 
@@ -230,7 +367,7 @@ fun Modifier.fluentDialogBorderModifier(
 fun Modifier.fluentSheetBorderModifier(
     shape: Shape = fluentSheetShape(),
 ): Modifier {
-    val border = fluentSheetBorder() ?: return this
+    val border = fluentSheetBorder()
     return this.border(border = border, shape = shape)
 }
 
@@ -267,15 +404,13 @@ fun StokKuTheme(
             } else {
                 LightColorScheme
             }
-            if (fluentDesign) {
-                base.copy(
-                    outlineVariant = Color.Black.copy(alpha = 0.14f),
-                    surfaceContainerLow = base.surfaceContainerLow.copy(alpha = 0.92f),
-                    surfaceContainer = base.surfaceContainer.copy(alpha = 0.94f),
-                )
-            } else {
-                base
-            }
+            base.copy(
+                outlineVariant = Color.Black.copy(alpha = if (fluentDesign) 0.14f else 0.12f),
+                surfaceContainerLow = Color.White.copy(alpha = if (fluentDesign) 0.56f else 0.64f),
+                surfaceContainer = base.surfaceContainer.copy(alpha = if (fluentDesign) 0.64f else 0.72f),
+                surfaceContainerHigh = base.surfaceContainerHigh.copy(alpha = 0.80f),
+                surfaceVariant = base.surfaceVariant.copy(alpha = 0.68f),
+            )
         }
 
         ThemeMode.DARK -> {
@@ -290,34 +425,32 @@ fun StokKuTheme(
             } else {
                 DarkColorScheme
             }
-            if (fluentDesign) {
-                base.copy(
-                    outlineVariant = Color.White.copy(alpha = 0.18f),
-                    surfaceContainerLow = base.surfaceContainerLow.copy(alpha = 0.92f),
-                    surfaceContainer = base.surfaceContainer.copy(alpha = 0.94f),
-                )
-            } else {
-                base
-            }
+            base.copy(
+                outlineVariant = Color.White.copy(alpha = if (fluentDesign) 0.20f else 0.16f),
+                surfaceContainerLow = base.surfaceContainerLow.copy(alpha = if (fluentDesign) 0.54f else 0.64f),
+                surfaceContainer = base.surfaceContainer.copy(alpha = if (fluentDesign) 0.62f else 0.72f),
+                surfaceContainerHigh = base.surfaceContainerHigh.copy(alpha = 0.80f),
+                surfaceVariant = base.surfaceVariant.copy(alpha = 0.68f),
+            )
         }
 
         ThemeMode.GRADIENT -> when (gradientPreset) {
             GradientPreset.EMERALD_PINE -> DarkColorScheme.copy(
-                primary = Color(0xFFF0CA89),
-                onPrimary = Color(0xFF281903),
-                primaryContainer = Color(0xFF483821),
-                onPrimaryContainer = Color(0xFFFCE6C2),
+                primary = DarkForestPrimary,
+                onPrimary = DarkOnForestPrimary,
+                primaryContainer = DarkForestContainer,
+                onPrimaryContainer = DarkOnForestContainer,
                 background = Color(0xFF0C1F16),
                 onBackground = Color(0xFFFFFFFF),
                 surface = Color(0xFF13221B),
                 onSurface = Color(0xFFFFFFFF),
                 onSurfaceVariant = Color(0xFFEAECE4),
-                surfaceContainerLow = Color(0xFF121F18).copy(alpha = if (fluentDesign) 0.74f else 0.89f),
-                surfaceContainer = Color(0xFF192921).copy(alpha = if (fluentDesign) 0.80f else 0.92f),
-                surfaceContainerHigh = Color(0xFF22352B),
-                surfaceVariant = Color(0xFF192921),
+                surfaceContainerLow = Color(0xFF121F18).copy(alpha = if (fluentDesign) 0.52f else 0.60f),
+                surfaceContainer = Color(0xFF192921).copy(alpha = if (fluentDesign) 0.60f else 0.68f),
+                surfaceContainerHigh = Color(0xFF22352B).copy(alpha = 0.78f),
+                surfaceVariant = Color(0xFF192921).copy(alpha = 0.66f),
                 outline = Color(0xFFA6ABA0),
-                outlineVariant = if (fluentDesign) Color.White.copy(alpha = 0.22f) else Color(0xFF566055),
+                outlineVariant = Color.White.copy(alpha = if (fluentDesign) 0.24f else 0.18f),
             )
 
             GradientPreset.OCEAN_INDIGO -> DarkColorScheme.copy(
@@ -338,12 +471,12 @@ fun StokKuTheme(
                 surface = Color(0xFF111D2D),
                 onSurface = Color(0xFFFFFFFF),
                 onSurfaceVariant = Color(0xFFE0EBF6),
-                surfaceContainerLow = Color(0xFF101B2A).copy(alpha = if (fluentDesign) 0.74f else 0.89f),
-                surfaceContainer = Color(0xFF162436).copy(alpha = if (fluentDesign) 0.80f else 0.92f),
-                surfaceContainerHigh = Color(0xFF1E2F45),
-                surfaceVariant = Color(0xFF162436),
+                surfaceContainerLow = Color(0xFF101B2A).copy(alpha = if (fluentDesign) 0.52f else 0.60f),
+                surfaceContainer = Color(0xFF162436).copy(alpha = if (fluentDesign) 0.60f else 0.68f),
+                surfaceContainerHigh = Color(0xFF1E2F45).copy(alpha = 0.78f),
+                surfaceVariant = Color(0xFF162436).copy(alpha = 0.66f),
                 outline = Color(0xFF99ACC2),
-                outlineVariant = if (fluentDesign) Color.White.copy(alpha = 0.22f) else Color(0xFF4C6076),
+                outlineVariant = Color.White.copy(alpha = if (fluentDesign) 0.24f else 0.18f),
             )
 
             GradientPreset.WARM_SUNSET -> DarkColorScheme.copy(
@@ -364,12 +497,12 @@ fun StokKuTheme(
                 surface = Color(0xFF23161B),
                 onSurface = Color(0xFFFFFFFF),
                 onSurfaceVariant = Color(0xFFF3E4E0),
-                surfaceContainerLow = Color(0xFF22161A).copy(alpha = if (fluentDesign) 0.74f else 0.89f),
-                surfaceContainer = Color(0xFF2C1D22).copy(alpha = if (fluentDesign) 0.80f else 0.92f),
-                surfaceContainerHigh = Color(0xFF36242A),
-                surfaceVariant = Color(0xFF2C1D22),
+                surfaceContainerLow = Color(0xFF22161A).copy(alpha = if (fluentDesign) 0.52f else 0.60f),
+                surfaceContainer = Color(0xFF2C1D22).copy(alpha = if (fluentDesign) 0.60f else 0.68f),
+                surfaceContainerHigh = Color(0xFF36242A).copy(alpha = 0.78f),
+                surfaceVariant = Color(0xFF2C1D22).copy(alpha = 0.66f),
                 outline = Color(0xFFBBA4A1),
-                outlineVariant = if (fluentDesign) Color.White.copy(alpha = 0.22f) else Color(0xFF6B5453),
+                outlineVariant = Color.White.copy(alpha = if (fluentDesign) 0.24f else 0.18f),
             )
         }
 
@@ -381,21 +514,21 @@ fun StokKuTheme(
         } else {
             when (imagePreset) {
                 ImageBackgroundPreset.PINE_GOLD -> DarkColorScheme.copy(
-                    primary = Color(0xFFF0CA89),
-                    onPrimary = Color(0xFF281903),
-                    primaryContainer = Color(0xFF483821),
-                    onPrimaryContainer = Color(0xFFFCE6C2),
+                    primary = DarkForestPrimary,
+                    onPrimary = DarkOnForestPrimary,
+                    primaryContainer = DarkForestContainer,
+                    onPrimaryContainer = DarkOnForestContainer,
                     background = Color(0xFF0C1F16),
                     onBackground = Color(0xFFFFFFFF),
                     surface = Color(0xFF141E19),
                     onSurface = Color(0xFFFFFFFF),
                     onSurfaceVariant = Color(0xFFECECE4),
-                    surfaceContainerLow = Color(0xFF131D18).copy(alpha = if (fluentDesign) 0.74f else 0.90f),
-                    surfaceContainer = Color(0xFF1A251F).copy(alpha = if (fluentDesign) 0.81f else 0.93f),
-                    surfaceContainerHigh = Color(0xFF243129),
-                    surfaceVariant = Color(0xFF1A251F),
+                    surfaceContainerLow = Color(0xFF131D18).copy(alpha = if (fluentDesign) 0.50f else 0.58f),
+                    surfaceContainer = Color(0xFF1A251F).copy(alpha = if (fluentDesign) 0.58f else 0.66f),
+                    surfaceContainerHigh = Color(0xFF243129).copy(alpha = 0.78f),
+                    surfaceVariant = Color(0xFF1A251F).copy(alpha = 0.66f),
                     outline = Color(0xFFA9AFA3),
-                    outlineVariant = if (fluentDesign) Color.White.copy(alpha = 0.24f) else Color(0xFF5A6358),
+                    outlineVariant = Color.White.copy(alpha = if (fluentDesign) 0.24f else 0.20f),
                 )
 
                 ImageBackgroundPreset.MIDNIGHT_SAPPHIRE -> DarkColorScheme.copy(
@@ -416,12 +549,12 @@ fun StokKuTheme(
                     surface = Color(0xFF121C2B),
                     onSurface = Color(0xFFFFFFFF),
                     onSurfaceVariant = Color(0xFFE3EAF4),
-                    surfaceContainerLow = Color(0xFF101A29).copy(alpha = if (fluentDesign) 0.74f else 0.90f),
-                    surfaceContainer = Color(0xFF172336).copy(alpha = if (fluentDesign) 0.81f else 0.93f),
-                    surfaceContainerHigh = Color(0xFF202F47),
-                    surfaceVariant = Color(0xFF172336),
+                    surfaceContainerLow = Color(0xFF101A29).copy(alpha = if (fluentDesign) 0.50f else 0.58f),
+                    surfaceContainer = Color(0xFF172336).copy(alpha = if (fluentDesign) 0.58f else 0.66f),
+                    surfaceContainerHigh = Color(0xFF202F47).copy(alpha = 0.78f),
+                    surfaceVariant = Color(0xFF172336).copy(alpha = 0.66f),
                     outline = Color(0xFF9AA8BC),
-                    outlineVariant = if (fluentDesign) Color.White.copy(alpha = 0.24f) else Color(0xFF4B5C74),
+                    outlineVariant = Color.White.copy(alpha = if (fluentDesign) 0.24f else 0.20f),
                 )
 
                 ImageBackgroundPreset.WARM_TERRACOTTA -> DarkColorScheme.copy(
@@ -442,12 +575,12 @@ fun StokKuTheme(
                     surface = Color(0xFF221612),
                     onSurface = Color(0xFFFFFFFF),
                     onSurfaceVariant = Color(0xFFF3E6E0),
-                    surfaceContainerLow = Color(0xFF201511).copy(alpha = if (fluentDesign) 0.74f else 0.90f),
-                    surfaceContainer = Color(0xFF2A1C17).copy(alpha = if (fluentDesign) 0.81f else 0.93f),
-                    surfaceContainerHigh = Color(0xFF36241E),
-                    surfaceVariant = Color(0xFF2A1C17),
+                    surfaceContainerLow = Color(0xFF201511).copy(alpha = if (fluentDesign) 0.50f else 0.58f),
+                    surfaceContainer = Color(0xFF2A1C17).copy(alpha = if (fluentDesign) 0.58f else 0.66f),
+                    surfaceContainerHigh = Color(0xFF36241E).copy(alpha = 0.78f),
+                    surfaceVariant = Color(0xFF2A1C17).copy(alpha = 0.66f),
                     outline = Color(0xFFBBA59C),
-                    outlineVariant = if (fluentDesign) Color.White.copy(alpha = 0.24f) else Color(0xFF68524A),
+                    outlineVariant = Color.White.copy(alpha = if (fluentDesign) 0.24f else 0.20f),
                 )
 
                 ImageBackgroundPreset.OBSIDIAN_BRONZE -> DarkColorScheme.copy(
@@ -468,12 +601,12 @@ fun StokKuTheme(
                     surface = Color(0xFF171A1D),
                     onSurface = Color(0xFFFFFFFF),
                     onSurfaceVariant = Color(0xFFE4E6E8),
-                    surfaceContainerLow = Color(0xFF16191C).copy(alpha = if (fluentDesign) 0.74f else 0.90f),
-                    surfaceContainer = Color(0xFF1E2226).copy(alpha = if (fluentDesign) 0.81f else 0.93f),
-                    surfaceContainerHigh = Color(0xFF282D32),
-                    surfaceVariant = Color(0xFF1E2226),
+                    surfaceContainerLow = Color(0xFF16191C).copy(alpha = if (fluentDesign) 0.50f else 0.58f),
+                    surfaceContainer = Color(0xFF1E2226).copy(alpha = if (fluentDesign) 0.58f else 0.66f),
+                    surfaceContainerHigh = Color(0xFF282D32).copy(alpha = 0.78f),
+                    surfaceVariant = Color(0xFF1E2226).copy(alpha = 0.66f),
                     outline = Color(0xFFA0A5AC),
-                    outlineVariant = if (fluentDesign) Color.White.copy(alpha = 0.24f) else Color(0xFF525860),
+                    outlineVariant = Color.White.copy(alpha = if (fluentDesign) 0.24f else 0.20f),
                 )
             }
         }
@@ -523,7 +656,7 @@ fun gradientColorsFor(preset: GradientPreset): List<Color> = when (preset) {
 }
 
 fun gradientGlowColorFor(preset: GradientPreset): Color = when (preset) {
-    GradientPreset.EMERALD_PINE -> Color(0xFFD3A266)
+    GradientPreset.EMERALD_PINE -> Color(0xFF2E7A58)
     GradientPreset.OCEAN_INDIGO -> Color(0xFF4BA3D9)
     GradientPreset.WARM_SUNSET -> Color(0xFFE08B55)
 }
@@ -645,12 +778,12 @@ private fun customImageColorScheme(
             surface = Color(0xFF171A1D),
             onSurface = Color(0xFFFFFFFF),
             onSurfaceVariant = Color(0xFFE4E6E8),
-            surfaceContainerLow = Color(0xFF16191C).copy(alpha = if (fluentDesign) 0.74f else 0.90f),
-            surfaceContainer = Color(0xFF1E2226).copy(alpha = if (fluentDesign) 0.81f else 0.93f),
-            surfaceContainerHigh = Color(0xFF282D32),
-            surfaceVariant = Color(0xFF1E2226),
+            surfaceContainerLow = Color(0xFF16191C).copy(alpha = if (fluentDesign) 0.50f else 0.58f),
+            surfaceContainer = Color(0xFF1E2226).copy(alpha = if (fluentDesign) 0.58f else 0.66f),
+            surfaceContainerHigh = Color(0xFF282D32).copy(alpha = 0.78f),
+            surfaceVariant = Color(0xFF1E2226).copy(alpha = 0.66f),
             outline = Color(0xFFA0A5AC),
-            outlineVariant = if (fluentDesign) Color.White.copy(alpha = 0.24f) else Color(0xFF525860),
+            outlineVariant = Color.White.copy(alpha = if (fluentDesign) 0.24f else 0.20f),
         )
     }
 
@@ -701,17 +834,13 @@ private fun customImageColorScheme(
         onSurface = Color(0xFFFFFFFF),
         onSurfaceVariant = Color.hsl(hue, 0.14f, 0.90f),
         surfaceContainerLow = Color.hsl(hue, surfaceHueSat, 0.08f)
-            .copy(alpha = if (fluentDesign) 0.74f else 0.90f),
+            .copy(alpha = if (fluentDesign) 0.50f else 0.58f),
         surfaceContainer = Color.hsl(hue, surfaceHueSat, 0.12f)
-            .copy(alpha = if (fluentDesign) 0.81f else 0.93f),
-        surfaceContainerHigh = Color.hsl(hue, surfaceHueSat, 0.16f),
-        surfaceVariant = Color.hsl(hue, surfaceHueSat, 0.12f),
+            .copy(alpha = if (fluentDesign) 0.58f else 0.66f),
+        surfaceContainerHigh = Color.hsl(hue, surfaceHueSat, 0.16f).copy(alpha = 0.78f),
+        surfaceVariant = Color.hsl(hue, surfaceHueSat, 0.12f).copy(alpha = 0.66f),
         outline = Color.hsl(hue, 0.14f, 0.65f),
-        outlineVariant = if (fluentDesign) {
-            Color.White.copy(alpha = 0.24f)
-        } else {
-            Color.hsl(hue, 0.16f, 0.34f)
-        },
+        outlineVariant = Color.White.copy(alpha = if (fluentDesign) 0.24f else 0.20f),
     )
 }
 
@@ -724,128 +853,180 @@ fun ThemeBackdropBox(
     val context = LocalContext.current
     val isInspection = LocalInspectionMode.current
     val isFluent = settings.isFluentDesignActive
+    val hazeState = rememberHazeState()
 
     Box(modifier = modifier.fillMaxSize()) {
-        when (settings.themeMode) {
-            ThemeMode.LIGHT -> {
-                val baseModifier = Modifier
-                    .fillMaxSize()
-                    .background(MaterialTheme.colorScheme.background)
-                Box(
-                    modifier = if (isFluent) {
-                        baseModifier.background(
-                            Brush.radialGradient(
-                                colors = listOf(
-                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.09f),
-                                    Color.Transparent,
-                                ),
-                                center = Offset(900f, 180f),
-                                radius = 1100f,
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .hazeSource(state = hazeState),
+        ) {
+            when (settings.themeMode) {
+                ThemeMode.LIGHT -> {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(MaterialTheme.colorScheme.background)
+                            .background(
+                                Brush.radialGradient(
+                                    colors = listOf(
+                                        MaterialTheme.colorScheme.primary.copy(alpha = if (isFluent) 0.16f else 0.12f),
+                                        Color.Transparent,
+                                    ),
+                                    center = Offset(920f, 180f),
+                                    radius = 1050f,
+                                )
                             )
-                        )
-                    } else {
-                        baseModifier
-                    },
-                )
-            }
-
-            ThemeMode.DARK -> {
-                val baseModifier = Modifier
-                    .fillMaxSize()
-                    .background(MaterialTheme.colorScheme.background)
-                Box(
-                    modifier = if (isFluent) {
-                        baseModifier.background(
-                            Brush.radialGradient(
-                                colors = listOf(
-                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
-                                    Color.Transparent,
-                                ),
-                                center = Offset(900f, 180f),
-                                radius = 1050f,
+                            .background(
+                                Brush.radialGradient(
+                                    colors = listOf(
+                                        MaterialTheme.colorScheme.secondary.copy(alpha = if (isFluent) 0.13f else 0.10f),
+                                        Color.Transparent,
+                                    ),
+                                    center = Offset(140f, 1380f),
+                                    radius = 950f,
+                                )
                             )
-                        )
-                    } else {
-                        baseModifier
-                    },
-                )
-            }
-
-            ThemeMode.GRADIENT -> {
-                val baseColors = gradientColorsFor(settings.gradientPreset)
-                val glowColor = gradientGlowColorFor(settings.gradientPreset)
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(
-                            brush = Brush.linearGradient(
-                                colors = baseColors,
-                                start = Offset(0f, 0f),
-                                end = Offset(1100f, 1900f),
+                            .background(
+                                Brush.radialGradient(
+                                    colors = listOf(
+                                        MaterialTheme.colorScheme.tertiary.copy(alpha = 0.09f),
+                                        Color.Transparent,
+                                    ),
+                                    center = Offset(820f, 2000f),
+                                    radius = 900f,
+                                )
                             ),
-                        )
-                        .background(
-                            brush = Brush.radialGradient(
-                                colors = listOf(
-                                    glowColor.copy(alpha = if (isFluent) 0.30f else 0.22f),
-                                    Color.Transparent,
-                                ),
-                                center = Offset(850f, 220f),
-                                radius = 950f,
-                            ),
-                        )
-                        .background(Color(0xFF060B09).copy(alpha = if (isFluent) 0.10f else 0.14f)),
-                )
-            }
-
-            ThemeMode.IMAGE -> {
-                val presetDrawable = imageDrawableFor(settings.imagePreset)
-                val customFile = settings.customBackgroundImagePath
-                    .takeIf { it.isNotBlank() }
-                    ?.let { File(it) }
-                    ?.takeIf { it.exists() }
-
-                val previewPainter = if (isInspection) {
-                    painterResource(presetDrawable)
-                } else {
-                    null
+                    )
                 }
 
-                val imageModel = if (customFile != null) {
-                    ImageRequest.Builder(context)
-                        .data(customFile)
-                        .setParameter("bg_version", settings.customBackgroundVersion)
-                        .crossfade(true)
-                        .build()
-                } else {
-                    presetDrawable
+                ThemeMode.DARK -> {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(MaterialTheme.colorScheme.background)
+                            .background(
+                                Brush.radialGradient(
+                                    colors = listOf(
+                                        MaterialTheme.colorScheme.primary.copy(alpha = if (isFluent) 0.22f else 0.18f),
+                                        Color.Transparent,
+                                    ),
+                                    center = Offset(920f, 180f),
+                                    radius = 1050f,
+                                )
+                            )
+                            .background(
+                                Brush.radialGradient(
+                                    colors = listOf(
+                                        MaterialTheme.colorScheme.secondary.copy(alpha = if (isFluent) 0.15f else 0.12f),
+                                        Color.Transparent,
+                                    ),
+                                    center = Offset(140f, 1320f),
+                                    radius = 980f,
+                                )
+                            )
+                            .background(
+                                Brush.radialGradient(
+                                    colors = listOf(
+                                        MaterialTheme.colorScheme.tertiary.copy(alpha = 0.13f),
+                                        Color.Transparent,
+                                    ),
+                                    center = Offset(840f, 1980f),
+                                    radius = 920f,
+                                )
+                            ),
+                    )
                 }
 
-                AsyncImage(
-                    model = imageModel,
-                    contentDescription = null,
-                    placeholder = previewPainter,
-                    error = painterResource(presetDrawable),
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize(),
-                )
-                val scrimBase = MaterialTheme.colorScheme.background
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(
-                            Brush.verticalGradient(
-                                colors = listOf(
-                                    scrimBase.copy(alpha = if (isFluent) 0.50f else 0.54f),
-                                    scrimBase.copy(alpha = if (isFluent) 0.64f else 0.68f),
+                ThemeMode.GRADIENT -> {
+                    val baseColors = gradientColorsFor(settings.gradientPreset)
+                    val glowColor = gradientGlowColorFor(settings.gradientPreset)
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(
+                                brush = Brush.linearGradient(
+                                    colors = baseColors,
+                                    start = Offset(0f, 0f),
+                                    end = Offset(1100f, 1900f),
+                                ),
+                            )
+                            .background(
+                                brush = Brush.radialGradient(
+                                    colors = listOf(
+                                        glowColor.copy(alpha = if (isFluent) 0.34f else 0.28f),
+                                        Color.Transparent,
+                                    ),
+                                    center = Offset(850f, 220f),
+                                    radius = 950f,
+                                ),
+                            )
+                            .background(
+                                brush = Brush.radialGradient(
+                                    colors = listOf(
+                                        MaterialTheme.colorScheme.secondary.copy(alpha = 0.18f),
+                                        Color.Transparent,
+                                    ),
+                                    center = Offset(160f, 1520f),
+                                    radius = 900f,
+                                ),
+                            )
+                            .background(Color(0xFF060B09).copy(alpha = if (isFluent) 0.06f else 0.10f)),
+                    )
+                }
+
+                ThemeMode.IMAGE -> {
+                    val presetDrawable = imageDrawableFor(settings.imagePreset)
+                    val customFile = settings.customBackgroundImagePath
+                        .takeIf { it.isNotBlank() }
+                        ?.let { File(it) }
+                        ?.takeIf { it.exists() }
+
+                    val previewPainter = if (isInspection) {
+                        painterResource(presetDrawable)
+                    } else {
+                        null
+                    }
+
+                    val imageModel = if (customFile != null) {
+                        ImageRequest.Builder(context)
+                            .data(customFile)
+                            .setParameter("bg_version", settings.customBackgroundVersion)
+                            .crossfade(true)
+                            .build()
+                    } else {
+                        presetDrawable
+                    }
+
+                    AsyncImage(
+                        model = imageModel,
+                        contentDescription = null,
+                        placeholder = previewPainter,
+                        error = painterResource(presetDrawable),
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                    val scrimBase = MaterialTheme.colorScheme.background
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(
+                                Brush.verticalGradient(
+                                    colors = listOf(
+                                        scrimBase.copy(alpha = if (isFluent) 0.34f else 0.40f),
+                                        scrimBase.copy(alpha = if (isFluent) 0.50f else 0.56f),
+                                    ),
                                 ),
                             ),
-                        ),
-                )
+                    )
+                }
             }
         }
 
-        CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onBackground) {
+        CompositionLocalProvider(
+            LocalHazeState provides hazeState,
+            LocalContentColor provides MaterialTheme.colorScheme.onBackground,
+        ) {
             content()
         }
     }

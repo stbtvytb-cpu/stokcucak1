@@ -57,6 +57,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -88,6 +89,7 @@ import com.example.ui.components.EditMovementDialog
 import com.example.ui.components.EditSaleDialog
 import com.example.ui.components.ExpenseFormDialog
 import com.example.ui.components.formatRupiah
+import com.example.ui.theme.LocalInsideOverlayWindow
 import com.example.ui.theme.fluentCardShape
 import com.example.ui.theme.fluentControlShape
 import com.example.ui.theme.fluentDialogBorderModifier
@@ -95,7 +97,9 @@ import com.example.ui.theme.fluentDialogContainerColor
 import com.example.ui.theme.fluentDialogElevation
 import com.example.ui.theme.fluentDialogShape
 import com.example.ui.theme.fluentCardBorder
+import com.example.ui.theme.fluentCardContainerColor
 import com.example.ui.theme.fluentHairlineDividerColor
+import com.example.ui.theme.glassBlur
 import com.google.firebase.Timestamp
 import kotlinx.coroutines.delay
 
@@ -676,14 +680,17 @@ internal fun MonthNavigationHeader(
     pickerTestTag: String = "calendar_month_year_picker",
     nextTestTag: String = "calendar_next_month",
 ) {
+    val headerCardShape = fluentCardShape(defaultRadius = 18.dp, fluentRadius = 8.dp)
     Card(
-        shape = fluentCardShape(defaultRadius = 18.dp, fluentRadius = 8.dp),
+        shape = headerCardShape,
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            containerColor = fluentCardContainerColor(MaterialTheme.colorScheme.surfaceContainerLow),
             contentColor = MaterialTheme.colorScheme.onSurface,
         ),
         border = fluentCardBorder(),
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .glassBlur(shape = headerCardShape),
     ) {
         Row(
             modifier = Modifier
@@ -776,14 +783,15 @@ private fun SummaryMetricTile(
     accent: Color,
     modifier: Modifier = Modifier,
 ) {
+    val tileShape = fluentCardShape(defaultRadius = 16.dp, fluentRadius = 8.dp)
     Card(
-        shape = fluentCardShape(defaultRadius = 16.dp, fluentRadius = 8.dp),
+        shape = tileShape,
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            containerColor = fluentCardContainerColor(MaterialTheme.colorScheme.surfaceContainerLow),
             contentColor = MaterialTheme.colorScheme.onSurface,
         ),
         border = fluentCardBorder(),
-        modifier = modifier,
+        modifier = modifier.glassBlur(shape = tileShape),
     ) {
         Column(
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
@@ -828,15 +836,17 @@ internal fun FullMonthGridCard(
     gridTestTag: String = "calendar_month_grid",
     dayTagPrefix: String = "calendar_day_",
 ) {
+    val monthGridShape = fluentCardShape(defaultRadius = 22.dp, fluentRadius = 8.dp)
     Card(
-        shape = fluentCardShape(defaultRadius = 22.dp, fluentRadius = 8.dp),
+        shape = monthGridShape,
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            containerColor = fluentCardContainerColor(MaterialTheme.colorScheme.surfaceContainerLow),
             contentColor = MaterialTheme.colorScheme.onSurface,
         ),
         border = fluentCardBorder(),
         modifier = Modifier
             .fillMaxWidth()
+            .glassBlur(shape = monthGridShape)
             .testTag(gridTestTag),
     ) {
         Column(
@@ -1033,14 +1043,17 @@ internal fun SelectedDayHeaderCard(
     onOpenSalesForDay: (() -> Unit)? = null,
     onOpenHistoryForDay: (() -> Unit)? = null,
 ) {
+    val selectedCardShape = fluentCardShape(defaultRadius = 20.dp, fluentRadius = 8.dp)
     Card(
-        shape = fluentCardShape(defaultRadius = 20.dp, fluentRadius = 8.dp),
+        shape = selectedCardShape,
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            containerColor = fluentCardContainerColor(MaterialTheme.colorScheme.surfaceContainerLow),
             contentColor = MaterialTheme.colorScheme.onSurface,
         ),
         border = fluentCardBorder(),
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .glassBlur(shape = selectedCardShape),
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
@@ -1184,9 +1197,9 @@ internal fun SelectedDayHeaderCard(
             }
 
             val chipColors = FilterChipDefaults.filterChipColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.54f),
                 labelColor = MaterialTheme.colorScheme.onSurface,
-                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.82f),
                 selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
             )
             Row(
@@ -1223,14 +1236,17 @@ internal fun CalendarActivityRowCard(
         CalendarActivityKind.EXPENSE -> R.drawable.ic_flat_expense
     }
 
+    val rowCardShape = fluentCardShape(defaultRadius = 16.dp, fluentRadius = 8.dp)
     Card(
-        shape = fluentCardShape(defaultRadius = 16.dp, fluentRadius = 8.dp),
+        shape = rowCardShape,
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            containerColor = fluentCardContainerColor(MaterialTheme.colorScheme.surfaceContainerLow),
             contentColor = MaterialTheme.colorScheme.onSurface,
         ),
         border = fluentCardBorder(),
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .glassBlur(shape = rowCardShape),
     ) {
         Row(
             modifier = Modifier
@@ -1246,7 +1262,7 @@ internal fun CalendarActivityRowCard(
         ) {
             Surface(
                 shape = CircleShape,
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.56f),
                 modifier = Modifier.size(40.dp),
             ) {
                 Box(contentAlignment = Alignment.Center) {
@@ -1327,14 +1343,17 @@ internal fun CalendarActivityRowCard(
 
 @Composable
 internal fun EmptyDayActivityCard(activeFilter: CalendarFilter) {
+    val emptyCardShape = fluentCardShape(defaultRadius = 18.dp, fluentRadius = 8.dp)
     Card(
-        shape = fluentCardShape(defaultRadius = 18.dp, fluentRadius = 8.dp),
+        shape = emptyCardShape,
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            containerColor = fluentCardContainerColor(MaterialTheme.colorScheme.surfaceContainerLow),
             contentColor = MaterialTheme.colorScheme.onSurface,
         ),
         border = fluentCardBorder(),
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .glassBlur(shape = emptyCardShape),
     ) {
         Column(
             modifier = Modifier
@@ -1389,47 +1408,48 @@ internal fun MonthYearPickerDialog(
         modifier = Modifier.fluentDialogBorderModifier(dialogShape),
         title = { Text("Pilih Bulan & Tahun") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    IconButton(onClick = { year = (year - 1).coerceAtLeast(2000) }) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
-                            contentDescription = "Tahun sebelumnya",
-                        )
-                    }
-                    Text(
-                        text = year.toString(),
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    IconButton(onClick = { year = (year + 1).coerceAtMost(2100) }) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                            contentDescription = "Tahun berikutnya",
-                        )
-                    }
-                }
-
-                for (rowIndex in 0 until 4) {
+            CompositionLocalProvider(LocalInsideOverlayWindow provides true) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        for (colIndex in 0 until 3) {
-                            val mIndex = rowIndex * 3 + colIndex
-                            val selected = mIndex == month0
-                            val monthTileShape = fluentControlShape(defaultRadius = 12.dp, fluentRadius = 6.dp)
-                            Surface(
-                                shape = monthTileShape,
-                                color = if (selected) {
-                                    MaterialTheme.colorScheme.primaryContainer
-                                } else {
-                                    MaterialTheme.colorScheme.surfaceContainerHigh
-                                },
+                        IconButton(onClick = { year = (year - 1).coerceAtLeast(2000) }) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                                contentDescription = "Tahun sebelumnya",
+                            )
+                        }
+                        Text(
+                            text = year.toString(),
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        IconButton(onClick = { year = (year + 1).coerceAtMost(2100) }) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                contentDescription = "Tahun berikutnya",
+                            )
+                        }
+                    }
+
+                    for (rowIndex in 0 until 4) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            for (colIndex in 0 until 3) {
+                                val mIndex = rowIndex * 3 + colIndex
+                                val selected = mIndex == month0
+                                val monthTileShape = fluentControlShape(defaultRadius = 12.dp, fluentRadius = 6.dp)
+                                Surface(
+                                    shape = monthTileShape,
+                                    color = if (selected) {
+                                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.84f)
+                                    } else {
+                                        MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.56f)
+                                    },
                                 border = if (selected) {
                                     BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
                                 } else {
@@ -1458,6 +1478,7 @@ internal fun MonthYearPickerDialog(
                     }
                 }
             }
+        }
         },
         confirmButton = {
             TextButton(onClick = { onConfirm(year, month0) }) {

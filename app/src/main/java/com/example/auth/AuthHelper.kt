@@ -66,9 +66,11 @@ import com.example.R
 import com.example.data.AppSettings
 import com.example.ui.theme.ThemeBackdropBox
 import com.example.ui.theme.fluentCardBorder
+import com.example.ui.theme.fluentCardContainerColor
 import com.example.ui.theme.fluentCardElevation
 import com.example.ui.theme.fluentCardShape
 import com.example.ui.theme.fluentControlShape
+import com.example.ui.theme.glassBlur
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
@@ -325,11 +327,13 @@ fun AuthScreen(
             Card(
                 shape = heroShape,
                 colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                    containerColor = fluentCardContainerColor(MaterialTheme.colorScheme.surfaceContainerLow),
                 ),
                 border = fluentCardBorder(),
                 elevation = CardDefaults.cardElevation(defaultElevation = fluentCardElevation(defaultElevation = 2.dp)),
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .glassBlur(shape = heroShape),
             ) {
                 Image(
                     painter = painterResource(id = R.drawable.img_auth_hero),
@@ -386,13 +390,15 @@ fun AuthScreen(
             Spacer(Modifier.height(24.dp))
 
             AnimatedVisibility(visible = errorMessage != null) {
+                val errorShape = fluentCardShape(defaultRadius = 14.dp, fluentRadius = 8.dp)
                 Surface(
-                    shape = fluentCardShape(defaultRadius = 14.dp, fluentRadius = 8.dp),
-                    color = MaterialTheme.colorScheme.errorContainer,
+                    shape = errorShape,
+                    color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.72f),
                     border = fluentCardBorder(),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(bottom = 14.dp),
+                        .padding(bottom = 14.dp)
+                        .glassBlur(shape = errorShape),
                 ) {
                     Text(
                         text = errorMessage.orEmpty(),
@@ -413,16 +419,18 @@ fun AuthScreen(
 
             Spacer(Modifier.height(12.dp))
 
+            val offlineBtnShape = fluentControlShape(defaultRadius = 16.dp, fluentRadius = 6.dp)
             OutlinedButton(
                 onClick = onUseOfflineMode,
-                shape = fluentControlShape(defaultRadius = 16.dp, fluentRadius = 6.dp),
+                shape = offlineBtnShape,
                 colors = ButtonDefaults.outlinedButtonColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                    containerColor = fluentCardContainerColor(MaterialTheme.colorScheme.surfaceContainerLow),
                     contentColor = MaterialTheme.colorScheme.primary,
                 ),
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(52.dp)
+                    .glassBlur(shape = offlineBtnShape)
                     .testTag("offline_mode_button"),
             ) {
                 Icon(

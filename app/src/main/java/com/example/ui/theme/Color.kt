@@ -2,9 +2,11 @@ package com.example.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Light Palette — Deep Pine & Champagne Gold (matching img_theme_bg.jpg)
+// Light Palette — Deep Pine & Forest Green
 val ForestPrimary = Color(0xFF173628)
 val OnForestPrimary = Color(0xFFFFFFFF)
+val SagePrimaryContainer = Color(0xFFCDE8D8)
+val OnSagePrimaryContainer = Color(0xFF0A2417)
 val ChampagnePrimaryContainer = Color(0xFFF4E0BC)
 val OnChampagnePrimaryContainer = Color(0xFF291A04)
 
@@ -33,7 +35,12 @@ val OnAlertRed = Color(0xFFFFFFFF)
 val AlertRedContainer = Color(0xFFFFDAD6)
 val OnAlertRedContainer = Color(0xFF410002)
 
-// Dark Palette — Deep Pine & Champagne Gold (matching img_theme_bg.jpg)
+// Dark Palette — Deep Pine & Forest Green
+val DarkForestPrimary = Color(0xFF2E7A58)
+val DarkOnForestPrimary = Color(0xFFFFFFFF)
+val DarkForestContainer = Color(0xFF1B4332)
+val DarkOnForestContainer = Color(0xFFD8F3DC)
+
 val DarkChampagnePrimary = Color(0xFFF0CA89)
 val DarkOnChampagnePrimary = Color(0xFF281903)
 val DarkChampagneContainer = Color(0xFF483821)
@@ -67,8 +74,8 @@ val DarkOnAlertRedContainer = Color(0xFFFFDAD6)
 // Fluent Design System — Light Mica & Acrylic Palette
 val FluentLightPrimary = Color(0xFF173628)
 val FluentLightOnPrimary = Color(0xFFFFFFFF)
-val FluentLightPrimaryContainer = Color(0xFFF4E0BC)
-val FluentLightOnPrimaryContainer = Color(0xFF291A04)
+val FluentLightPrimaryContainer = Color(0xFFCDE8D8)
+val FluentLightOnPrimaryContainer = Color(0xFF0A2417)
 val FluentLightSecondary = Color(0xFF906339)
 val FluentLightOnSecondary = Color(0xFFFFFFFF)
 val FluentLightSecondaryContainer = Color(0xFFF4E2CC)
@@ -88,10 +95,10 @@ val FluentLightOutline = Color(0xFF70757A)
 val FluentLightOutlineVariant = Color(0xFFD0D5DD)
 
 // Fluent Design System — Dark Mica & Acrylic Palette
-val FluentDarkPrimary = Color(0xFFF0CA89)
-val FluentDarkOnPrimary = Color(0xFF281903)
-val FluentDarkPrimaryContainer = Color(0xFF483821)
-val FluentDarkOnPrimaryContainer = Color(0xFFFCE6C2)
+val FluentDarkPrimary = DarkForestPrimary
+val FluentDarkOnPrimary = DarkOnForestPrimary
+val FluentDarkPrimaryContainer = DarkForestContainer
+val FluentDarkOnPrimaryContainer = DarkOnForestContainer
 val FluentDarkSecondary = Color(0xFFF2AA7E)
 val FluentDarkOnSecondary = Color(0xFF471B00)
 val FluentDarkSecondaryContainer = Color(0xFF633012)

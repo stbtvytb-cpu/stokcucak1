@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.AlertDialog
@@ -31,7 +30,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -51,6 +49,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -96,6 +95,7 @@ import com.example.ui.components.ItemFormSheet
 import com.example.ui.components.StockAdjustDialog
 import androidx.compose.material3.HorizontalDivider
 import com.example.ui.theme.LocalFluentDesignEnabled
+import com.example.ui.theme.LocalInsideOverlayWindow
 import com.example.ui.theme.ThemeBackdropBox
 import com.example.ui.theme.fluentCardShape
 import com.example.ui.theme.fluentControlShape
@@ -105,6 +105,7 @@ import com.example.ui.theme.fluentDialogElevation
 import com.example.ui.theme.fluentDialogShape
 import com.example.ui.theme.fluentHairlineDividerColor
 import com.example.ui.theme.fluentSurfaceBorder
+import com.example.ui.theme.glassBlur
 import androidx.compose.material3.VerticalDivider
 import com.google.firebase.auth.FirebaseUser
 
@@ -219,7 +220,6 @@ fun StokKuApp(
 
     val allItems = (itemsState as? UiState.Success)?.data.orEmpty()
     val selectedItem = selectedItemId?.let { id -> allItems.firstOrNull { it.id == id } }
-    val hasRichBackdrop = settings.themeMode == ThemeMode.GRADIENT || settings.themeMode == ThemeMode.IMAGE
     val isFluent = LocalFluentDesignEnabled.current
     val isFullCalendarOpen = !showProfile && !showSettings && showCalendar
 
@@ -229,24 +229,24 @@ fun StokKuApp(
 
             Scaffold(
                 contentWindowInsets = WindowInsets.safeDrawing,
-                containerColor = if (hasRichBackdrop) {
-                    Color.Transparent
-                } else {
-                    MaterialTheme.colorScheme.background
-                },
+                containerColor = Color.Transparent,
                 contentColor = MaterialTheme.colorScheme.onBackground,
                 snackbarHost = { SnackbarHost(snackbarHostState) },
                 topBar = {
                     if (!isFullCalendarOpen) {
                         TopAppBar(
                             colors = TopAppBarDefaults.topAppBarColors(
-                                containerColor = if (hasRichBackdrop) {
-                                    Color.Transparent
-                                } else {
-                                    MaterialTheme.colorScheme.background
-                                },
+                                containerColor = Color.Transparent,
+                                scrolledContainerColor = Color.Transparent,
                                 titleContentColor = MaterialTheme.colorScheme.onBackground,
                                 actionIconContentColor = MaterialTheme.colorScheme.onBackground,
+                            ),
+                            modifier = Modifier.glassBlur(
+                                shape = RoundedCornerShape(0.dp),
+                                blurRadius = 24.dp,
+                                tintColor = MaterialTheme.colorScheme.surfaceContainerLow.copy(
+                                    alpha = if (isFluent) 0.48f else 0.54f
+                                ),
                             ),
                         title = {
                             Row(
@@ -416,21 +416,20 @@ fun StokKuApp(
             bottomBar = {
                 if (!useRail && !isFullCalendarOpen) {
                     Column {
-                        if (isFluent) {
-                            HorizontalDivider(
-                                thickness = 1.dp,
-                                color = fluentHairlineDividerColor(),
-                            )
-                        }
+                        HorizontalDivider(
+                            thickness = 1.dp,
+                            color = fluentHairlineDividerColor(),
+                        )
                         NavigationBar(
                             windowInsets = WindowInsets.navigationBars,
-                            containerColor = if (hasRichBackdrop) {
-                                MaterialTheme.colorScheme.surfaceContainerLow.copy(
-                                    alpha = if (isFluent) 0.86f else 0.95f
-                                )
-                            } else {
-                                MaterialTheme.colorScheme.surfaceContainerLow
-                            },
+                            containerColor = Color.Transparent,
+                            modifier = Modifier.glassBlur(
+                                shape = RoundedCornerShape(0.dp),
+                                blurRadius = 26.dp,
+                                tintColor = MaterialTheme.colorScheme.surfaceContainerLow.copy(
+                                    alpha = if (isFluent) 0.52f else 0.60f
+                                ),
+                            ),
                         ) {
                         val navBarColors = NavigationBarItemDefaults.colors(
                             selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -474,21 +473,6 @@ fun StokKuApp(
                     }
                 }
             },
-            floatingActionButton = {
-                if (!showProfile && !showSettings && !showCalendar && (currentTab == AppTab.DASHBOARD || currentTab == AppTab.CATALOG)) {
-                    ExtendedFloatingActionButton(
-                        onClick = { showCreateForm = true },
-                        icon = { Icon(Icons.Filled.Add, contentDescription = null) },
-                        text = { Text(stringResource(R.string.add_item)) },
-                        shape = fluentControlShape(defaultRadius = 16.dp, fluentRadius = 8.dp),
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary,
-                        modifier = Modifier
-                            .fluentSurfaceBorder(fluentControlShape(defaultRadius = 16.dp, fluentRadius = 8.dp))
-                            .testTag("add_item_fab"),
-                    )
-                }
-            },
         ) { innerPadding ->
             Row(
                 modifier = Modifier
@@ -497,14 +481,16 @@ fun StokKuApp(
             ) {
                 if (useRail && !isFullCalendarOpen) {
                     NavigationRail(
-                        containerColor = if (hasRichBackdrop) {
-                            MaterialTheme.colorScheme.surfaceContainerLow.copy(
-                                alpha = if (isFluent) 0.86f else 0.95f
-                            )
-                        } else {
-                            MaterialTheme.colorScheme.surfaceContainerLow
-                        },
-                        modifier = Modifier.fillMaxHeight(),
+                        containerColor = Color.Transparent,
+                        modifier = Modifier
+                            .fillMaxHeight()
+                            .glassBlur(
+                                shape = RoundedCornerShape(0.dp),
+                                blurRadius = 26.dp,
+                                tintColor = MaterialTheme.colorScheme.surfaceContainerLow.copy(
+                                    alpha = if (isFluent) 0.52f else 0.60f
+                                ),
+                            ),
                     ) {
                         val navRailColors = NavigationRailItemDefaults.colors(
                             selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -803,7 +789,13 @@ fun StokKuApp(
                                         onQuickDelta = { item, delta ->
                                             val type = if (delta > 0) MovementType.IN else MovementType.OUT
                                             val note = if (delta > 0) "Tambah cepat" else "Kurang cepat"
-                                            viewModel.adjustStock(item, type, delta, note)
+                                            viewModel.adjustStock(
+                                                item = item,
+                                                type = type,
+                                                delta = delta,
+                                                note = note,
+                                                transactionDate = resolveWriteTimestamp(selectedDayKey, currentDayKey),
+                                            )
                                         },
                                         onOpenItemDetail = { item -> selectedItemId = item.id },
                                         onAddNewItem = { showCreateForm = true },
@@ -816,6 +808,7 @@ fun StokKuApp(
                                         movementsState = movementsState,
                                         onUpdateRawRemainingStock = viewModel::updateRawRemainingStock,
                                         onResetRawRemainingStock = viewModel::resetRawRemainingStock,
+                                        selectedDayKey = selectedDayKey,
                                         onOpenCalendar = { showCalendar = true },
                                     )
                                     AppTab.PRODUCTION -> ProductionScreen(
@@ -908,6 +901,16 @@ fun StokKuApp(
                                                 newNote = newNote,
                                                 newCreatedAt = newCreatedAt,
                                                 newUsedKg = newUsedKg,
+                                                onComplete = onComplete,
+                                            )
+                                        },
+                                        onAdjustStock = { item, type, delta, note, transactionDate, onComplete ->
+                                            viewModel.adjustStock(
+                                                item = item,
+                                                type = type,
+                                                delta = delta,
+                                                note = note,
+                                                transactionDate = transactionDate,
                                                 onComplete = onComplete,
                                             )
                                         },
@@ -1020,7 +1023,9 @@ fun StokKuApp(
             modifier = Modifier.fluentDialogBorderModifier(dialogShape),
             title = { Text("Keluar dari StokKu?") },
             text = {
-                Text("Anda masuk sebagai ${user.email ?: user.displayName ?: "Akun Google"}. Data stok tetap tersimpan aman di cloud.")
+                CompositionLocalProvider(LocalInsideOverlayWindow provides true) {
+                    Text("Anda masuk sebagai ${user.email ?: user.displayName ?: "Akun Google"}. Data stok tetap tersimpan aman di cloud.")
+                }
             },
             confirmButton = {
                 Button(
@@ -1081,7 +1086,7 @@ private fun ConnectionPill(
     val pillShape = fluentControlShape(defaultRadius = 10.dp, fluentRadius = 4.dp)
     Surface(
         shape = pillShape,
-        color = container,
+        color = container.copy(alpha = 0.74f),
         modifier = Modifier.fluentSurfaceBorder(pillShape),
     ) {
         Row(
@@ -1124,7 +1129,7 @@ private fun OfflineAndSyncBanner(
                 val bannerShape = fluentCardShape(defaultRadius = 14.dp, fluentRadius = 8.dp)
                 Surface(
                     shape = bannerShape,
-                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.76f),
                     modifier = Modifier
                         .fillMaxWidth()
                         .fluentSurfaceBorder(bannerShape),
@@ -1156,7 +1161,7 @@ private fun OfflineAndSyncBanner(
                 val bannerShape = fluentCardShape(defaultRadius = 14.dp, fluentRadius = 8.dp)
                 Surface(
                     shape = bannerShape,
-                    color = MaterialTheme.colorScheme.primaryContainer,
+                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.76f),
                     modifier = Modifier
                         .fillMaxWidth()
                         .fluentSurfaceBorder(bannerShape),
@@ -1185,7 +1190,7 @@ private fun OfflineAndSyncBanner(
                 val bannerShape = fluentCardShape(defaultRadius = 14.dp, fluentRadius = 8.dp)
                 Surface(
                     shape = bannerShape,
-                    color = MaterialTheme.colorScheme.tertiaryContainer,
+                    color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.76f),
                     modifier = Modifier
                         .fillMaxWidth()
                         .fluentSurfaceBorder(bannerShape),

@@ -79,6 +79,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -125,18 +126,23 @@ import com.example.ui.components.formatRupiah
 import com.example.ui.components.formatStockDisplay
 import com.example.ui.components.formatTotalWeightKg
 import com.example.ui.theme.DarkBackground
-import com.example.ui.theme.DarkChampagnePrimary
+import com.example.ui.theme.DarkForestPrimary
 import com.example.ui.theme.DarkSurfaceContainerHigh
 import com.example.ui.theme.ForestPrimary
 import com.example.ui.theme.WarmBackground
 import com.example.ui.theme.WarmSurfaceContainer
+import com.example.ui.theme.LocalInsideOverlayWindow
+import com.example.ui.theme.clearOnPress
 import com.example.ui.theme.fluentCardBorder
+import com.example.ui.theme.fluentCardContainerColor
 import com.example.ui.theme.fluentCardShape
 import com.example.ui.theme.fluentControlShape
 import com.example.ui.theme.fluentDialogBorderModifier
 import com.example.ui.theme.fluentDialogContainerColor
 import com.example.ui.theme.fluentDialogElevation
 import com.example.ui.theme.fluentDialogShape
+import com.example.ui.theme.glassBlur
+import com.example.ui.theme.glassTextFieldColors
 import com.example.ui.theme.gradientColorsFor
 import com.example.ui.theme.gradientGlowColorFor
 import com.example.ui.theme.imageDrawableFor
@@ -326,15 +332,17 @@ private fun SettingsMainMenu(
                     }
                 )
             }
+            val profileCardShape = fluentCardShape(defaultRadius = 22.dp)
             Card(
-                shape = fluentCardShape(defaultRadius = 22.dp),
+                shape = profileCardShape,
                 colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                    containerColor = fluentCardContainerColor(MaterialTheme.colorScheme.surfaceContainerLow),
                     contentColor = MaterialTheme.colorScheme.onSurface,
                 ),
                 border = fluentCardBorder(),
                 modifier = Modifier
                     .fillMaxWidth()
+                    .glassBlur(shape = profileCardShape)
                     .clickable(onClick = onOpenProfile)
                     .testTag("settings_profile_card"),
             ) {
@@ -381,14 +389,17 @@ private fun SettingsMainMenu(
         }
 
         item {
+            val menuCardShape = fluentCardShape(defaultRadius = 22.dp)
             Card(
-                shape = fluentCardShape(defaultRadius = 22.dp),
+                shape = menuCardShape,
                 colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                    containerColor = fluentCardContainerColor(MaterialTheme.colorScheme.surfaceContainerLow),
                     contentColor = MaterialTheme.colorScheme.onSurface,
                 ),
                 border = fluentCardBorder(),
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .glassBlur(shape = menuCardShape),
             ) {
                 Column {
                     SettingsMenuRow(
@@ -505,7 +516,7 @@ private fun SettingsMenuRow(
     ) {
         Surface(
             shape = fluentControlShape(defaultRadius = 12.dp, fluentRadius = 6.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.56f),
             modifier = Modifier.size(40.dp),
         ) {
             Box(contentAlignment = Alignment.Center) {
@@ -592,14 +603,17 @@ private fun AccountSyncSubMenu(
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             item {
+                val accountCardShape = fluentCardShape(defaultRadius = 20.dp)
                 Card(
-                    shape = fluentCardShape(defaultRadius = 20.dp),
+                    shape = accountCardShape,
                     colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                        containerColor = fluentCardContainerColor(MaterialTheme.colorScheme.surfaceContainerLow),
                         contentColor = MaterialTheme.colorScheme.onSurface,
                     ),
                     border = fluentCardBorder(),
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .glassBlur(shape = accountCardShape),
                 ) {
                     Column(
                         modifier = Modifier.padding(16.dp),
@@ -878,115 +892,51 @@ private fun AppearanceSubMenu(
             }
 
             item {
-                val activeMode = settings.themeMode
-                val isFluentForActive = settings.isFluentEnabledFor(activeMode)
+                val fluentCardShape = fluentCardShape(defaultRadius = 20.dp)
                 Card(
-                    shape = fluentCardShape(defaultRadius = 20.dp),
+                    shape = fluentCardShape,
                     colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                        containerColor = fluentCardContainerColor(MaterialTheme.colorScheme.surfaceContainerLow),
                         contentColor = MaterialTheme.colorScheme.onSurface,
                     ),
                     border = fluentCardBorder(),
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .glassBlur(shape = fluentCardShape),
                 ) {
                     Column(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { onSetFluentDesign(activeMode, !isFluentForActive) }
-                                .padding(horizontal = 16.dp, vertical = 14.dp)
-                                .testTag("toggle_fluent_design"),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            Column(
-                                modifier = Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(4.dp),
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                ) {
-                                    Text(
-                                        text = "Fluent Design System",
-                                        style = MaterialTheme.typography.titleSmall,
-                                        fontWeight = FontWeight.SemiBold,
-                                    )
-                                    Surface(
-                                        shape = fluentControlShape(defaultRadius = 6.dp, fluentRadius = 4.dp),
-                                        color = if (isFluentForActive) {
-                                            MaterialTheme.colorScheme.primaryContainer
-                                        } else {
-                                            MaterialTheme.colorScheme.surfaceContainerHigh
-                                        },
-                                    ) {
-                                        Text(
-                                            text = if (isFluentForActive) "Aktif" else "Nonaktif",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = if (isFluentForActive) {
-                                                MaterialTheme.colorScheme.onPrimaryContainer
-                                            } else {
-                                                MaterialTheme.colorScheme.onSurfaceVariant
-                                            },
-                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                                        )
-                                    }
-                                }
-                                Text(
-                                    text = "Tema diterapkan (${activeMode.label}): efek Acrylic & Mica, sudut presisi, dan garis tepi halus.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                            Switch(
-                                checked = isFluentForActive,
-                                onCheckedChange = { enabled -> onSetFluentDesign(activeMode, enabled) },
-                            )
-                        }
-
-                        HorizontalDivider(
-                            modifier = Modifier.padding(horizontal = 16.dp),
-                            color = MaterialTheme.colorScheme.outlineVariant,
+                        Text(
+                            text = "Pengaturan Fluent per Tema",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-
-                        Column(
-                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        val chipColors = FilterChipDefaults.filterChipColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.56f),
+                            labelColor = MaterialTheme.colorScheme.onSurface,
+                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.82f),
+                            selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        )
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
-                            Text(
-                                text = "Pengaturan Fluent per Tema",
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            val chipColors = FilterChipDefaults.filterChipColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                                labelColor = MaterialTheme.colorScheme.onSurface,
-                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                                selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                            )
-                            FlowRow(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp),
-                            ) {
-                                ThemeMode.entries.forEach { mode ->
-                                    val enabledForMode = settings.isFluentEnabledFor(mode)
-                                    FilterChip(
-                                        selected = enabledForMode,
-                                        onClick = { onSetFluentDesign(mode, !enabledForMode) },
-                                        colors = chipColors,
-                                        label = {
-                                            Text(
-                                                text = if (enabledForMode) "${mode.label}: Aktif" else "${mode.label}: Nonaktif",
-                                            )
-                                        },
-                                        modifier = Modifier.testTag("fluent_theme_chip_${mode.name.lowercase()}"),
-                                    )
-                                }
+                            ThemeMode.entries.forEach { mode ->
+                                val enabledForMode = settings.isFluentEnabledFor(mode)
+                                FilterChip(
+                                    selected = enabledForMode,
+                                    onClick = { onSetFluentDesign(mode, !enabledForMode) },
+                                    colors = chipColors,
+                                    label = {
+                                        Text(
+                                            text = if (enabledForMode) "${mode.label}: Aktif" else "${mode.label}: Nonaktif",
+                                        )
+                                    },
+                                    modifier = Modifier.testTag("fluent_theme_chip_${mode.name.lowercase()}"),
+                                )
                             }
                         }
                     }
@@ -995,14 +945,17 @@ private fun AppearanceSubMenu(
 
             if (settings.themeMode == ThemeMode.GRADIENT) {
                 item {
+                    val gradientCardShape = fluentCardShape(defaultRadius = 20.dp)
                     Card(
-                        shape = fluentCardShape(defaultRadius = 20.dp),
+                        shape = gradientCardShape,
                         colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                            containerColor = fluentCardContainerColor(MaterialTheme.colorScheme.surfaceContainerLow),
                             contentColor = MaterialTheme.colorScheme.onSurface,
                         ),
                         border = fluentCardBorder(),
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .glassBlur(shape = gradientCardShape),
                     ) {
                         Column(
                             modifier = Modifier.padding(16.dp),
@@ -1092,14 +1045,17 @@ private fun AppearanceSubMenu(
                     presetDrawable
                 }
 
+                val imageCardShape = fluentCardShape(defaultRadius = 20.dp)
                 Card(
-                    shape = fluentCardShape(defaultRadius = 20.dp),
+                    shape = imageCardShape,
                     colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                        containerColor = fluentCardContainerColor(MaterialTheme.colorScheme.surfaceContainerLow),
                         contentColor = MaterialTheme.colorScheme.onSurface,
                     ),
                     border = fluentCardBorder(),
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .glassBlur(shape = imageCardShape),
                 ) {
                     Column(
                         modifier = Modifier.padding(16.dp),
@@ -1278,25 +1234,6 @@ private fun AppearanceSubMenu(
                             }
                         }
 
-                        OutlinedButton(
-                            onClick = ::launchFilePicker,
-                            enabled = !isUploadingImage,
-                            shape = fluentControlShape(defaultRadius = 14.dp, fluentRadius = 6.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 48.dp)
-                                .testTag("upload_theme_image_file_button"),
-                        ) {
-                            Icon(
-                                painter = painterResource(id = R.drawable.ic_flat_folder),
-                                contentDescription = null,
-                                tint = Color.Unspecified,
-                                modifier = Modifier.size(20.dp),
-                            )
-                            Spacer(Modifier.width(8.dp))
-                            Text("Pilih dari File / Folder")
-                        }
-
                         if (customFile != null) {
                             OutlinedButton(
                                 onClick = {
@@ -1328,14 +1265,17 @@ private fun AppearanceSubMenu(
                 (settings.themeMode == ThemeMode.LIGHT || settings.themeMode == ThemeMode.DARK)
             ) {
                 item {
+                    val dynamicCardShape = fluentCardShape(defaultRadius = 20.dp)
                     Card(
-                        shape = fluentCardShape(defaultRadius = 20.dp),
+                        shape = dynamicCardShape,
                         colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                            containerColor = fluentCardContainerColor(MaterialTheme.colorScheme.surfaceContainerLow),
                             contentColor = MaterialTheme.colorScheme.onSurface,
                         ),
                         border = fluentCardBorder(),
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .glassBlur(shape = dynamicCardShape),
                     ) {
                         Row(
                             modifier = Modifier
@@ -1394,13 +1334,14 @@ private data class PrimaryColorSwatch(
 )
 
 private val PrimaryColorSwatches = listOf(
+    PrimaryColorSwatch("Hijau Tua", 0xFF2E7A58.toInt()),
+    PrimaryColorSwatch("Pinus", 0xFF2D6A4F.toInt()),
     PrimaryColorSwatch("Emas", 0xFFF0CA89.toInt()),
     PrimaryColorSwatch("Safir", 0xFF60A5FA.toInt()),
     PrimaryColorSwatch("Tembaga", 0xFFFF9866.toInt()),
     PrimaryColorSwatch("Rubi", 0xFFF43F5E.toInt()),
     PrimaryColorSwatch("Amethyst", 0xFFA78BFA.toInt()),
     PrimaryColorSwatch("Sian", 0xFF22D3EE.toInt()),
-    PrimaryColorSwatch("Pinus", 0xFF2D6A4F.toInt()),
     PrimaryColorSwatch("Perak", 0xFFD6D8DE.toInt()),
 )
 
@@ -1415,14 +1356,17 @@ private fun ManualPrimaryColorCard(
     val activeHex = remember(activePrimaryColor) {
         String.format("#%06X", 0xFFFFFF and activePrimaryColor.toArgb())
     }
+    val colorCardShape = fluentCardShape(defaultRadius = 20.dp)
     Card(
-        shape = fluentCardShape(defaultRadius = 20.dp),
+        shape = colorCardShape,
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            containerColor = fluentCardContainerColor(MaterialTheme.colorScheme.surfaceContainerLow),
             contentColor = MaterialTheme.colorScheme.onSurface,
         ),
         border = fluentCardBorder(),
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .glassBlur(shape = colorCardShape),
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
@@ -1469,9 +1413,9 @@ private fun ManualPrimaryColorCard(
                     onClick = { onSelectColor(null) },
                     label = { Text("Otomatis") },
                     colors = FilterChipDefaults.filterChipColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                        containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.56f),
                         labelColor = MaterialTheme.colorScheme.onSurface,
-                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.82f),
                         selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
                     ),
                     modifier = Modifier.testTag("primary_color_auto_chip"),
@@ -1489,9 +1433,9 @@ private fun ManualPrimaryColorCard(
                     },
                     label = { Text("Atur Sendiri") },
                     colors = FilterChipDefaults.filterChipColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                        containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.56f),
                         labelColor = MaterialTheme.colorScheme.onSurface,
-                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.82f),
                         selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
                     ),
                     modifier = Modifier.testTag("primary_color_custom_button"),
@@ -1590,6 +1534,7 @@ private fun CustomPrimaryColorDialog(
         modifier = Modifier.fluentDialogBorderModifier(),
         title = { Text("Atur Warna Primer") },
         text = {
+            CompositionLocalProvider(LocalInsideOverlayWindow provides true) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Surface(
                     shape = fluentControlShape(defaultRadius = 14.dp, fluentRadius = 6.dp),
@@ -1715,12 +1660,22 @@ private fun CustomPrimaryColorDialog(
                     },
                     label = { Text("Kode Hex") },
                     singleLine = true,
+                    shape = fluentControlShape(defaultRadius = 14.dp, fluentRadius = 6.dp),
+                    colors = glassTextFieldColors(),
                     isError = hexError != null,
                     supportingText = hexError?.let { msg -> { Text(msg) } },
                     modifier = Modifier
                         .fillMaxWidth()
+                        .clearOnPress(
+                            value = hexInput,
+                            onClear = {
+                                hexInput = ""
+                                hexError = null
+                            },
+                        )
                         .testTag("custom_primary_hex_input"),
                 )
+            }
             }
         },
         dismissButton = {
@@ -1769,9 +1724,9 @@ private fun ThemeChoiceCard(
         shape = choiceCardShape,
         colors = CardDefaults.cardColors(
             containerColor = if (selected) {
-                MaterialTheme.colorScheme.primaryContainer
+                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.78f)
             } else {
-                MaterialTheme.colorScheme.surfaceContainerLow
+                fluentCardContainerColor(MaterialTheme.colorScheme.surfaceContainerLow)
             },
             contentColor = if (selected) {
                 MaterialTheme.colorScheme.onPrimaryContainer
@@ -1789,7 +1744,7 @@ private fun ThemeChoiceCard(
         ),
         modifier = modifier
             .heightIn(min = 112.dp)
-            .clip(choiceCardShape)
+            .glassBlur(shape = choiceCardShape)
             .clickable(onClick = onClick)
             .testTag("theme_option_${mode.name.lowercase()}"),
     ) {
@@ -1849,7 +1804,7 @@ private fun ThemeChoiceCard(
                                     modifier = Modifier
                                         .size(16.dp)
                                         .clip(CircleShape)
-                                        .background(DarkChampagnePrimary),
+                                        .background(DarkForestPrimary),
                                 )
                                 Box(
                                     modifier = Modifier
@@ -2013,14 +1968,17 @@ private fun SackUnitSubMenu(
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             item {
+                val toggleCardShape = fluentCardShape(defaultRadius = 20.dp)
                 Card(
-                    shape = fluentCardShape(defaultRadius = 20.dp),
+                    shape = toggleCardShape,
                     colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                        containerColor = fluentCardContainerColor(MaterialTheme.colorScheme.surfaceContainerLow),
                         contentColor = MaterialTheme.colorScheme.onSurface,
                     ),
                     border = fluentCardBorder(),
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .glassBlur(shape = toggleCardShape),
                 ) {
                     Row(
                         modifier = Modifier
@@ -2052,14 +2010,17 @@ private fun SackUnitSubMenu(
             }
 
             item {
+                val weightsCardShape = fluentCardShape(defaultRadius = 20.dp)
                 Card(
-                    shape = fluentCardShape(defaultRadius = 20.dp),
+                    shape = weightsCardShape,
                     colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                        containerColor = fluentCardContainerColor(MaterialTheme.colorScheme.surfaceContainerLow),
                         contentColor = MaterialTheme.colorScheme.onSurface,
                     ),
                     border = fluentCardBorder(),
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .glassBlur(shape = weightsCardShape),
                 ) {
                     Column(
                         modifier = Modifier.padding(16.dp),
@@ -2076,9 +2037,9 @@ private fun SackUnitSubMenu(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         val chipColors = FilterChipDefaults.filterChipColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                            containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.56f),
                             labelColor = MaterialTheme.colorScheme.onSurface,
-                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.82f),
                             selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
                         )
                         FlowRow(
@@ -2115,13 +2076,14 @@ private fun SackUnitSubMenu(
             }
 
             item {
+                val previewCardShape = fluentCardShape(defaultRadius = 20.dp)
                 Card(
-                    shape = fluentCardShape(defaultRadius = 20.dp),
+                    shape = previewCardShape,
                     colors = CardDefaults.cardColors(
                         containerColor = if (settings.useSackUnit) {
-                            MaterialTheme.colorScheme.primaryContainer
+                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.78f)
                         } else {
-                            MaterialTheme.colorScheme.surfaceContainerLow
+                            fluentCardContainerColor(MaterialTheme.colorScheme.surfaceContainerLow)
                         },
                         contentColor = if (settings.useSackUnit) {
                             MaterialTheme.colorScheme.onPrimaryContainer
@@ -2130,7 +2092,9 @@ private fun SackUnitSubMenu(
                         },
                     ),
                     border = fluentCardBorder(selected = settings.useSackUnit),
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .glassBlur(shape = previewCardShape),
                 ) {
                     Column(
                         modifier = Modifier.padding(16.dp),
@@ -2182,6 +2146,7 @@ private fun SackUnitSubMenu(
             modifier = Modifier.fluentDialogBorderModifier(dialogShape),
             title = { Text("Berat Sak Kustom") },
             text = {
+                CompositionLocalProvider(LocalInsideOverlayWindow provides true) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
                         text = "Masukkan berat bersih per 1 sak (1 – 500 kg).",
@@ -2197,9 +2162,18 @@ private fun SackUnitSubMenu(
                         label = { Text("Berat per sak (kg)") },
                         suffix = { Text("kg") },
                         singleLine = true,
+                        shape = fluentControlShape(defaultRadius = 14.dp, fluentRadius = 6.dp),
+                        colors = glassTextFieldColors(),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         modifier = Modifier
                             .fillMaxWidth()
+                            .clearOnPress(
+                                value = customWeightText,
+                                onClear = {
+                                    customWeightText = ""
+                                    customError = null
+                                },
+                            )
                             .testTag("custom_sack_weight_input"),
                     )
                     if (customError != null) {
@@ -2209,6 +2183,7 @@ private fun SackUnitSubMenu(
                             color = MaterialTheme.colorScheme.error,
                         )
                     }
+                }
                 }
             },
             confirmButton = {
@@ -2255,14 +2230,17 @@ private fun InventoryPrefsSubMenu(
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             item {
+                val minStockCardShape = fluentCardShape(defaultRadius = 20.dp)
                 Card(
-                    shape = fluentCardShape(defaultRadius = 20.dp),
+                    shape = minStockCardShape,
                     colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                        containerColor = fluentCardContainerColor(MaterialTheme.colorScheme.surfaceContainerLow),
                         contentColor = MaterialTheme.colorScheme.onSurface,
                     ),
                     border = fluentCardBorder(),
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .glassBlur(shape = minStockCardShape),
                 ) {
                     Column(
                         modifier = Modifier.padding(16.dp),
@@ -2279,9 +2257,9 @@ private fun InventoryPrefsSubMenu(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         val chipColors = FilterChipDefaults.filterChipColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                            containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.56f),
                             labelColor = MaterialTheme.colorScheme.onSurface,
-                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.82f),
                             selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
                         )
                         FlowRow(
@@ -2302,14 +2280,17 @@ private fun InventoryPrefsSubMenu(
             }
 
             item {
+                val prefsCardShape = fluentCardShape(defaultRadius = 20.dp)
                 Card(
-                    shape = fluentCardShape(defaultRadius = 20.dp),
+                    shape = prefsCardShape,
                     colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                        containerColor = fluentCardContainerColor(MaterialTheme.colorScheme.surfaceContainerLow),
                         contentColor = MaterialTheme.colorScheme.onSurface,
                     ),
                     border = fluentCardBorder(),
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .glassBlur(shape = prefsCardShape),
                 ) {
                     Column {
                         Row(
@@ -2493,14 +2474,17 @@ private fun DataExportSubMenu(
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             item {
+                val summaryCardShape = fluentCardShape(defaultRadius = 20.dp)
                 Card(
-                    shape = fluentCardShape(defaultRadius = 20.dp),
+                    shape = summaryCardShape,
                     colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                        containerColor = fluentCardContainerColor(MaterialTheme.colorScheme.surfaceContainerLow),
                         contentColor = MaterialTheme.colorScheme.onSurface,
                     ),
                     border = fluentCardBorder(),
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .glassBlur(shape = summaryCardShape),
                 ) {
                     Column(
                         modifier = Modifier.padding(16.dp),
@@ -2521,14 +2505,17 @@ private fun DataExportSubMenu(
             }
 
             item {
+                val stqCardShape = fluentCardShape(defaultRadius = 20.dp)
                 Card(
-                    shape = fluentCardShape(defaultRadius = 20.dp),
+                    shape = stqCardShape,
                     colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                        containerColor = fluentCardContainerColor(MaterialTheme.colorScheme.surfaceContainerLow),
                         contentColor = MaterialTheme.colorScheme.onSurface,
                     ),
                     border = fluentCardBorder(),
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .glassBlur(shape = stqCardShape),
                 ) {
                     Column(
                         modifier = Modifier.padding(16.dp),
@@ -2703,10 +2690,11 @@ private fun DataExportSubMenu(
             modifier = Modifier.fluentDialogBorderModifier(dialogShape),
             title = { Text("Impor Cadangan .stq") },
             text = {
+                CompositionLocalProvider(LocalInsideOverlayWindow provides true) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Surface(
                         shape = fluentCardShape(defaultRadius = 12.dp, fluentRadius = 6.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainer,
+                        color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.62f),
                         border = fluentCardBorder(),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
@@ -2803,6 +2791,7 @@ private fun DataExportSubMenu(
                         }
                     }
                 }
+                }
             },
             confirmButton = {
                 Button(
@@ -2893,14 +2882,17 @@ private fun AboutSubMenu(onBack: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             item {
+                val aboutCardShape = fluentCardShape(defaultRadius = 22.dp)
                 Card(
-                    shape = fluentCardShape(defaultRadius = 22.dp),
+                    shape = aboutCardShape,
                     colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                        containerColor = fluentCardContainerColor(MaterialTheme.colorScheme.surfaceContainerLow),
                         contentColor = MaterialTheme.colorScheme.onSurface,
                     ),
                     border = fluentCardBorder(),
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .glassBlur(shape = aboutCardShape),
                 ) {
                     Column(
                         modifier = Modifier.padding(20.dp),
@@ -2953,15 +2945,17 @@ private fun AboutSubMenu(onBack: () -> Unit) {
 
 @Composable
 private fun PoweredByCard() {
+    val poweredCardShape = fluentCardShape(defaultRadius = 22.dp)
     Card(
-        shape = fluentCardShape(defaultRadius = 22.dp),
+        shape = poweredCardShape,
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            containerColor = fluentCardContainerColor(MaterialTheme.colorScheme.surfaceContainerLow),
             contentColor = MaterialTheme.colorScheme.onSurface,
         ),
         border = fluentCardBorder(),
         modifier = Modifier
             .fillMaxWidth()
+            .glassBlur(shape = poweredCardShape)
             .testTag("about_powered_by_section"),
     ) {
         Column(

@@ -16,10 +16,22 @@ import com.example.data.StqBackupCodec
 import com.example.data.ThemeMode
 import com.example.ui.screens.CalendarDayKey
 import com.example.ui.screens.dayKeyRangeMillis
+import com.example.ui.screens.filterMovementsForDay
+import com.example.ui.screens.filterSalesForDay
+import com.example.ui.screens.resolveWriteTimestamp
+import com.example.ui.screens.shiftCalendarDay
+import com.example.ui.screens.timestampToDayKey
+import com.example.ui.screens.todayCalendarDayKey
+import com.example.ui.theme.DarkForestPrimary
+import com.example.ui.theme.DarkOnForestPrimary
+import com.example.ui.theme.ForestPrimary
+import com.example.ui.theme.OnForestPrimary
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -474,5 +486,118 @@ class ExampleRobolectricTest {
     } finally {
       sourceFile.delete()
     }
+  }
+
+  @Test
+  fun `past date quick sales and raw remaining stock preserve historical timestamps and filter by day`() = runBlocking {
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    val db = Room.inMemoryDatabaseBuilder(context, StokKuDatabase::class.java)
+      .allowMainThreadQueries()
+      .build()
+    try {
+      val uid = LocalOfflineRepository.OFFLINE_USER_ID
+      val repo = LocalOfflineRepository(db.localInventoryDao())
+
+      assertTrue(
+        repo.createItem(
+          userId = uid,
+          name = "Kedelai",
+          sku = "KD-01",
+          quantity = 10L,
+          extraKg = 0.0,
+          minStock = 2L,
+          price = 250_000L,
+          notes = "Bahan baku",
+        ).isSuccess
+      )
+      assertTrue(
+        repo.createItem(
+          userId = uid,
+          name = "Tempe",
+          sku = "TP-01",
+          quantity = 0L,
+          extraKg = 0.0,
+          minStock = 0L,
+          price = 20_000L,
+          notes = "Bahan jadi",
+        ).isSuccess
+      )
+
+      val items = repo.observeItems(uid).first()
+      val rawItem = items.first { !it.isFinishedGood }
+      val finishedItem = items.first { it.isFinishedGood }
+
+      val todayKey = todayCalendarDayKey()
+      assertNull(resolveWriteTimestamp(todayKey, todayKey))
+
+      val historicalDayKey = CalendarDayKey(year = 2018, month0 = Calendar.MARCH, day = 15)
+      val historicalTs = resolveWriteTimestamp(historicalDayKey, todayKey)
+      assertNotNull(historicalTs)
+      assertEquals(historicalDayKey, timestampToDayKey(historicalTs))
+
+      val quickSaleResult = repo.recordQuickSales(
+        userId = uid,
+        item = finishedItem,
+        unitPrices = listOf(40_000L),
+        rawItems = listOf(rawItem),
+        sackWeightKg = 25,
+        transactionDate = historicalTs,
+      )
+      assertTrue(quickSaleResult.isSuccess)
+
+      val yesterdayKey = shiftCalendarDay(todayKey, -1)
+      val yesterdayTs = resolveWriteTimestamp(yesterdayKey, todayKey)
+      assertNotNull(yesterdayTs)
+
+      val updatedRawAfterSale = repo.observeItems(uid).first().first { it.id == rawItem.id }
+      val remainingResult = repo.updateRawRemainingStock(
+        userId = uid,
+        rawItem = updatedRawAfterSale,
+        remainingTotalKg = 200.0,
+        sackWeightKg = 25,
+        note = "Cek sisa kemarin",
+        transactionDate = yesterdayTs,
+      )
+      assertTrue(remainingResult.isSuccess)
+
+      val allSales = repo.observeSales(uid).first()
+      val allMovements = repo.observeMovements(uid).first()
+
+      val historicalSales = filterSalesForDay(allSales, historicalDayKey, todayKey = todayKey)
+      assertEquals(1, historicalSales.size)
+      assertEquals(40_000L, historicalSales.first().totalPrice)
+      assertTrue(filterSalesForDay(allSales, todayKey, todayKey = todayKey).isEmpty())
+
+      val historicalMovements = filterMovementsForDay(allMovements, historicalDayKey, todayKey = todayKey)
+      assertEquals(1, historicalMovements.size)
+      assertEquals(MovementType.OUT, historicalMovements.first().typeEnum)
+
+      val yesterdayMovements = filterMovementsForDay(allMovements, yesterdayKey, todayKey = todayKey)
+      assertEquals(1, yesterdayMovements.size)
+      assertTrue(yesterdayMovements.first().note.contains("Cek sisa kemarin"))
+    } finally {
+      db.close()
+    }
+  }
+
+  @Test
+  fun `default primary color tokens are dark green with white foreground`() {
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    val store = SettingsStore(context)
+    assertNull(store.settings.value.manualPrimaryColorArgb)
+
+    // Green channel dominates red and blue in both default Light and Dark primaries
+    assertTrue(DarkForestPrimary.green > DarkForestPrimary.red)
+    assertTrue(DarkForestPrimary.green > DarkForestPrimary.blue)
+    assertTrue(ForestPrimary.green > ForestPrimary.red)
+    assertTrue(ForestPrimary.green > ForestPrimary.blue)
+
+    // Dark green lightness (green channel <= 0.55f) with crisp white onPrimary
+    assertTrue(DarkForestPrimary.green <= 0.55f)
+    assertTrue(ForestPrimary.green <= 0.35f)
+    assertEquals(1f, DarkOnForestPrimary.red, 1e-4f)
+    assertEquals(1f, DarkOnForestPrimary.green, 1e-4f)
+    assertEquals(1f, DarkOnForestPrimary.blue, 1e-4f)
+    assertEquals(1f, OnForestPrimary.red, 1e-4f)
   }
 }

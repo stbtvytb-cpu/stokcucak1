@@ -2,8 +2,10 @@ package com.example.ui.screens
 
 import androidx.compose.foundation.BorderStroke
 import com.example.ui.theme.fluentCardBorder
+import com.example.ui.theme.fluentCardContainerColor
 import com.example.ui.theme.fluentCardShape
 import com.example.ui.theme.fluentControlShape
+import com.example.ui.theme.glassBlur
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -221,13 +223,15 @@ fun SalesScreen(
                             color = MaterialTheme.colorScheme.onBackground,
                             modifier = Modifier.testTag("sales_header"),
                         )
+                        val badgeShape = fluentControlShape(defaultRadius = 10.dp, fluentRadius = 6.dp)
                         Surface(
-                            shape = fluentControlShape(defaultRadius = 10.dp, fluentRadius = 6.dp),
+                            shape = badgeShape,
                             color = if (activeDayKey < todayKey) {
-                                MaterialTheme.colorScheme.secondaryContainer
+                                MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.78f)
                             } else {
-                                MaterialTheme.colorScheme.primaryContainer
+                                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.78f)
                             },
+                            modifier = Modifier.glassBlur(shape = badgeShape),
                         ) {
                             val badgeLabel = if (sales.isNotEmpty()) {
                                 "${formatTodayShortDate(activeDayKey)} • ${sales.size} transaksi"
@@ -312,14 +316,17 @@ fun SalesScreen(
 
                 if (sales.isEmpty() && expenses.isEmpty() && financialSummary.rawMaterialUsages.isEmpty()) {
                     item {
+                        val emptySalesShape = fluentCardShape(defaultRadius = 20.dp)
                         Card(
-                            shape = fluentCardShape(defaultRadius = 20.dp),
+                            shape = emptySalesShape,
                             colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                                containerColor = fluentCardContainerColor(MaterialTheme.colorScheme.surfaceContainerLow),
                                 contentColor = MaterialTheme.colorScheme.onSurface,
                             ),
                             border = fluentCardBorder(),
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .glassBlur(shape = emptySalesShape),
                         ) {
                             Column(
                                 modifier = Modifier
@@ -330,7 +337,7 @@ fun SalesScreen(
                             ) {
                                 Surface(
                                     shape = CircleShape,
-                                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.56f),
                                     modifier = Modifier.size(58.dp),
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
@@ -814,13 +821,15 @@ private fun SalesTableCard(
         MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.78f)
     }
 
+    val tableShape = fluentCardShape(defaultRadius = 18.dp)
     Surface(
-        shape = fluentCardShape(defaultRadius = 18.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = tableShape,
+        color = fluentCardContainerColor(MaterialTheme.colorScheme.surfaceContainerLow),
         contentColor = MaterialTheme.colorScheme.onSurface,
-        border = fluentCardBorder() ?: BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
+        border = fluentCardBorder(),
         modifier = Modifier
             .fillMaxWidth()
+            .glassBlur(shape = tableShape)
             .testTag("sales_table_card"),
     ) {
         BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
@@ -842,7 +851,7 @@ private fun SalesTableCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(IntrinsicSize.Min)
-                        .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f))
+                        .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f))
                         .padding(start = 12.dp, end = 4.dp)
                         .testTag("sales_table_header"),
                     verticalAlignment = Alignment.CenterVertically,
@@ -903,9 +912,9 @@ private fun SalesTableCard(
                     preparedSales.forEachIndexed { index, row ->
                         val sale = row.sale
                         val rowBackground = if (index % 2 == 1) {
-                            MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.72f)
+                            MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.44f)
                         } else {
-                            MaterialTheme.colorScheme.surfaceContainerLow
+                            Color.Transparent
                         }
 
                         Row(
@@ -1019,7 +1028,7 @@ private fun SalesTableCard(
                         noteWidth = noteWidth,
                         actionWidth = actionWidth,
                         cellDividerColor = cellDividerColor,
-                        backgroundColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.86f),
+                        backgroundColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.62f),
                         nameFontWeight = FontWeight.Bold,
                         qtyFontWeight = FontWeight.Bold,
                         totalFontWeight = FontWeight.Bold,
@@ -1091,7 +1100,7 @@ private fun SalesTableCard(
                             actionWidth = actionWidth,
                             cellDividerColor = cellDividerColor,
                             rowModifier = Modifier.testTag("sales_raw_usage_card"),
-                            backgroundColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.75f),
+                            backgroundColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.48f),
                             nameFontWeight = FontWeight.Bold,
                             qtyFontWeight = FontWeight.Bold,
                             totalFontWeight = FontWeight.Bold,
@@ -1166,7 +1175,7 @@ private fun SalesTableCard(
                     actionWidth = actionWidth,
                     cellDividerColor = cellDividerColor,
                     rowModifier = Modifier.testTag("sales_expenses_box"),
-                    backgroundColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.75f),
+                    backgroundColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.48f),
                     nameFontWeight = FontWeight.Bold,
                     totalFontWeight = FontWeight.Bold,
                     totalColor = MaterialTheme.colorScheme.secondary,
@@ -1241,7 +1250,7 @@ private fun SalesTableGridRow(
     actionWidth: androidx.compose.ui.unit.Dp,
     cellDividerColor: androidx.compose.ui.graphics.Color,
     rowModifier: Modifier = Modifier,
-    backgroundColor: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.surfaceContainerLow,
+    backgroundColor: androidx.compose.ui.graphics.Color = Color.Transparent,
     nameFontWeight: FontWeight = FontWeight.SemiBold,
     qtyFontWeight: FontWeight = FontWeight.Medium,
     totalFontWeight: FontWeight = FontWeight.Bold,

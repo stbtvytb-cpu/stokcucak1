@@ -41,6 +41,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -70,6 +71,9 @@ import com.example.ui.screens.resolveWriteTimestamp
 import com.example.ui.screens.timestampToDayKey
 import com.example.ui.screens.todayCalendarDayKey
 import com.google.firebase.Timestamp
+import com.example.ui.theme.LocalInsideOverlayWindow
+import com.example.ui.theme.clearOnPress
+import com.example.ui.theme.fluentCardContainerColor
 import com.example.ui.theme.fluentCardShape
 import com.example.ui.theme.fluentControlShape
 import com.example.ui.theme.fluentDialogBorderModifier
@@ -80,6 +84,8 @@ import com.example.ui.theme.fluentSheetBorderModifier
 import com.example.ui.theme.fluentSheetContainerColor
 import com.example.ui.theme.fluentSheetShape
 import com.example.ui.theme.fluentSurfaceBorder
+import com.example.ui.theme.glassBlur
+import com.example.ui.theme.glassTextFieldColors
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -129,159 +135,230 @@ fun ItemFormSheet(
         contentColor = MaterialTheme.colorScheme.onSurface,
         modifier = Modifier.fluentSheetBorderModifier(sheetShape),
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
+        CompositionLocalProvider(LocalInsideOverlayWindow provides true) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = 28.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                Text(
-                    text = if (isEdit) "Edit Detail Barang" else "Tambah Barang Baru",
-                    style = MaterialTheme.typography.titleLarge,
-                )
-                IconButton(onClick = onDismiss) {
-                    Icon(Icons.Filled.Close, contentDescription = "Tutup formulir")
-                }
-            }
-
-            OutlinedTextField(
-                value = name,
-                onValueChange = {
-                    if (it.length <= 100) name = it
-                    validationError = null
-                },
-                label = { Text("Nama Barang *") },
-                placeholder = { Text("Contoh: Kopi Arabika 1kg") },
-                singleLine = true,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("item_name_input"),
-            )
-
-            OutlinedTextField(
-                value = sku,
-                onValueChange = {
-                    if (it.length <= 40) sku = it
-                    validationError = null
-                },
-                label = { Text("Kode SKU") },
-                placeholder = { Text("SKU-001") },
-                singleLine = true,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("item_sku_input"),
-            )
-
-            if (!isEdit) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    OutlinedTextField(
-                        value = quantityText,
-                        onValueChange = { input ->
-                            quantityText = input.filter { it.isDigit() }
-                            validationError = null
-                        },
-                        label = { Text("Stok (Sak) *") },
-                        suffix = { Text("sak") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("item_quantity_input"),
+                    Text(
+                        text = if (isEdit) "Edit Detail Barang" else "Tambah Barang Baru",
+                        style = MaterialTheme.typography.titleLarge,
                     )
+                    IconButton(onClick = onDismiss) {
+                        Icon(Icons.Filled.Close, contentDescription = "Tutup formulir")
+                    }
+                }
 
-                    OutlinedTextField(
-                        value = extraKgText,
-                        onValueChange = { input ->
-                            extraKgText = sanitizeDecimalKgInput(input)
-                            validationError = null
-                        },
-                        label = { Text("Stok (Kg)") },
-                        placeholder = { Text("0,5 / 1/2") },
-                        suffix = { Text("kg") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("item_quantity_kg_input"),
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = {
+                        if (it.length <= 100) name = it
+                        validationError = null
+                    },
+                    label = { Text("Nama Barang *") },
+                    placeholder = { Text("Contoh: Kopi Arabika 1kg") },
+                    singleLine = true,
+                    shape = fluentControlShape(defaultRadius = 12.dp, fluentRadius = 6.dp),
+                    colors = glassTextFieldColors(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clearOnPress(
+                            value = name,
+                            enabled = !isSaving,
+                            onClear = {
+                                name = ""
+                                validationError = null
+                            },
+                        )
+                        .testTag("item_name_input"),
+                )
+
+                OutlinedTextField(
+                    value = sku,
+                    onValueChange = {
+                        if (it.length <= 40) sku = it
+                        validationError = null
+                    },
+                    label = { Text("Kode SKU") },
+                    placeholder = { Text("SKU-001") },
+                    singleLine = true,
+                    shape = fluentControlShape(defaultRadius = 12.dp, fluentRadius = 6.dp),
+                    colors = glassTextFieldColors(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clearOnPress(
+                            value = sku,
+                            enabled = !isSaving,
+                            onClear = {
+                                sku = ""
+                                validationError = null
+                            },
+                        )
+                        .testTag("item_sku_input"),
+                )
+
+                if (!isEdit) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        OutlinedTextField(
+                            value = quantityText,
+                            onValueChange = { input ->
+                                quantityText = input.filter { it.isDigit() }
+                                validationError = null
+                            },
+                            label = { Text("Stok (Sak) *") },
+                            suffix = { Text("sak") },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            shape = fluentControlShape(defaultRadius = 12.dp, fluentRadius = 6.dp),
+                            colors = glassTextFieldColors(),
+                            modifier = Modifier
+                                .weight(1f)
+                                .clearOnPress(
+                                    value = quantityText,
+                                    enabled = !isSaving,
+                                    onClear = {
+                                        quantityText = ""
+                                        validationError = null
+                                    },
+                                )
+                                .testTag("item_quantity_input"),
+                        )
+
+                        OutlinedTextField(
+                            value = extraKgText,
+                            onValueChange = { input ->
+                                extraKgText = sanitizeDecimalKgInput(input)
+                                validationError = null
+                            },
+                            label = { Text("Stok (Kg)") },
+                            placeholder = { Text("0,5 / 1/2") },
+                            suffix = { Text("kg") },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
+                            shape = fluentControlShape(defaultRadius = 12.dp, fluentRadius = 6.dp),
+                            colors = glassTextFieldColors(),
+                            modifier = Modifier
+                                .weight(1f)
+                                .clearOnPress(
+                                    value = extraKgText,
+                                    enabled = !isSaving,
+                                    onClear = {
+                                        extraKgText = ""
+                                        validationError = null
+                                    },
+                                )
+                                .testTag("item_quantity_kg_input"),
+                        )
+                    }
+
+                    val parsedSak = quantityText.toLongOrNull() ?: 0L
+                    val parsedExtraKg = parseDecimalKgInput(extraKgText) ?: 0.0
+                    val totalWeightText = formatTotalWeightKg(parsedSak, sackWeightKg, parsedExtraKg)
+                    val summaryLine = if (parsedExtraKg > 1e-6) {
+                        "Total stok: $parsedSak sak + ${formatKgDecimal(parsedExtraKg)} = $totalWeightText (1 sak = $sackWeightKg kg)"
+                    } else {
+                        "Total stok: $parsedSak sak = $totalWeightText (1 sak = $sackWeightKg kg)"
+                    }
+                    Text(
+                        text = summaryLine,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary,
                     )
                 }
 
-                val parsedSak = quantityText.toLongOrNull() ?: 0L
-                val parsedExtraKg = parseDecimalKgInput(extraKgText) ?: 0.0
-                val totalWeightText = formatTotalWeightKg(parsedSak, sackWeightKg, parsedExtraKg)
-                val summaryLine = if (parsedExtraKg > 1e-6) {
-                    "Total stok: $parsedSak sak + ${formatKgDecimal(parsedExtraKg)} = $totalWeightText (1 sak = $sackWeightKg kg)"
-                } else {
-                    "Total stok: $parsedSak sak = $totalWeightText (1 sak = $sackWeightKg kg)"
+                OutlinedTextField(
+                    value = minStockText,
+                    onValueChange = { input ->
+                        minStockText = input.filter { it.isDigit() }
+                        validationError = null
+                    },
+                    label = { Text(if (useSackUnit) "Batas Minimum (sak) *" else "Batas Minimum *") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    shape = fluentControlShape(defaultRadius = 12.dp, fluentRadius = 6.dp),
+                    colors = glassTextFieldColors(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clearOnPress(
+                            value = minStockText,
+                            enabled = !isSaving,
+                            onClear = {
+                                minStockText = ""
+                                validationError = null
+                            },
+                        )
+                        .testTag("item_min_stock_input"),
+                )
+
+                if (isEdit && (useSackUnit || existingItem!!.extraKg > 1e-6)) {
+                    Text(
+                        text = "Stok saat ini: ${formatStockDisplay(existingItem!!.quantity, existingItem.extraKg, useSackUnit)} (${formatTotalWeightKg(existingItem.quantity, sackWeightKg, existingItem.extraKg)})",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
                 }
-                Text(
-                    text = summaryLine,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.primary,
+
+                OutlinedTextField(
+                    value = priceText,
+                    onValueChange = { input ->
+                        priceText = input.filter { it.isDigit() }
+                        validationError = null
+                    },
+                    label = { Text("Harga (Rp)") },
+                    prefix = { Text("Rp ") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    shape = fluentControlShape(defaultRadius = 12.dp, fluentRadius = 6.dp),
+                    colors = glassTextFieldColors(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clearOnPress(
+                            value = priceText,
+                            enabled = !isSaving,
+                            onClear = {
+                                priceText = ""
+                                validationError = null
+                            },
+                        )
+                        .testTag("item_price_input"),
                 )
-            }
 
-            OutlinedTextField(
-                value = minStockText,
-                onValueChange = { input ->
-                    minStockText = input.filter { it.isDigit() }
-                    validationError = null
-                },
-                label = { Text(if (useSackUnit) "Batas Minimum (sak) *" else "Batas Minimum *") },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("item_min_stock_input"),
-            )
-
-            if (isEdit && (useSackUnit || existingItem!!.extraKg > 1e-6)) {
-                Text(
-                    text = "Stok saat ini: ${formatStockDisplay(existingItem!!.quantity, existingItem.extraKg, useSackUnit)} (${formatTotalWeightKg(existingItem.quantity, sackWeightKg, existingItem.extraKg)})",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.primary,
+                OutlinedTextField(
+                    value = notes,
+                    onValueChange = {
+                        if (it.length <= 300) notes = it
+                        validationError = null
+                    },
+                    label = { Text("Catatan") },
+                    placeholder = { Text("Lokasi rak, supplier, atau info tambahan") },
+                    minLines = 2,
+                    maxLines = 3,
+                    shape = fluentControlShape(defaultRadius = 12.dp, fluentRadius = 6.dp),
+                    colors = glassTextFieldColors(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clearOnPress(
+                            value = notes,
+                            enabled = !isSaving,
+                            onClear = {
+                                notes = ""
+                                validationError = null
+                            },
+                        )
+                        .testTag("item_notes_input"),
                 )
-            }
-
-            OutlinedTextField(
-                value = priceText,
-                onValueChange = { input ->
-                    priceText = input.filter { it.isDigit() }
-                    validationError = null
-                },
-                label = { Text("Harga (Rp)") },
-                prefix = { Text("Rp ") },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("item_price_input"),
-            )
-
-            OutlinedTextField(
-                value = notes,
-                onValueChange = {
-                    if (it.length <= 300) notes = it
-                    validationError = null
-                },
-                label = { Text("Catatan") },
-                placeholder = { Text("Lokasi rak, supplier, atau info tambahan") },
-                minLines = 2,
-                maxLines = 3,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("item_notes_input"),
-            )
 
             if (validationError != null) {
                 Text(
@@ -335,6 +412,7 @@ fun ItemFormSheet(
                     style = MaterialTheme.typography.labelLarge,
                 )
             }
+        }
         }
     }
 }
@@ -393,79 +471,90 @@ fun StockAdjustDialog(
             }
         },
         text = {
-            Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
+            CompositionLocalProvider(LocalInsideOverlayWindow provides true) {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    MovementType.entries.forEach { type ->
-                        FilterChip(
-                            selected = selectedType == type,
-                            onClick = {
-                                selectedType = type
-                                errorMsg = null
-                                amountText = if (type == MovementType.ADJUST) {
-                                    item.quantity.toString()
-                                } else {
-                                    "1"
-                                }
-                            },
-                            label = { Text(type.label) },
-                        )
-                    }
-                }
-
-                OutlinedTextField(
-                    value = amountText,
-                    onValueChange = { input ->
-                        amountText = input.filter { it.isDigit() }
-                        errorMsg = null
-                    },
-                    label = {
-                        val unitSuffix = if (useSackUnit) " (sak)" else ""
-                        Text(
-                            when (selectedType) {
-                                MovementType.IN -> "Jumlah Masuk$unitSuffix"
-                                MovementType.OUT -> "Jumlah Keluar$unitSuffix"
-                                MovementType.ADJUST -> "Stok Akhir Baru$unitSuffix"
-                            }
-                        )
-                    },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("adjust_amount_input"),
-                )
-
-                if (selectedType != MovementType.ADJUST) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf(1L, 5L, 10L, 25L).forEach { quick ->
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        MovementType.entries.forEach { type ->
                             FilterChip(
-                                selected = parsedAmount == quick,
+                                selected = selectedType == type,
                                 onClick = {
-                                    amountText = quick.toString()
+                                    selectedType = type
                                     errorMsg = null
+                                    amountText = if (type == MovementType.ADJUST) {
+                                        item.quantity.toString()
+                                    } else {
+                                        "1"
+                                    }
                                 },
-                                label = {
-                                    Text(if (selectedType == MovementType.IN) "+$quick" else "-$quick")
-                                },
+                                label = { Text(type.label) },
                             )
                         }
                     }
-                }
 
-                val previewShape = fluentCardShape(defaultRadius = 12.dp, fluentRadius = 6.dp)
-                Surface(
-                    shape = previewShape,
-                    color = if (projectedQty < 0) {
-                        MaterialTheme.colorScheme.errorContainer
-                    } else {
-                        MaterialTheme.colorScheme.surfaceContainerLow
-                    },
+                    OutlinedTextField(
+                        value = amountText,
+                        onValueChange = { input ->
+                            amountText = input.filter { it.isDigit() }
+                            errorMsg = null
+                        },
+                        label = {
+                            val unitSuffix = if (useSackUnit) " (sak)" else ""
+                            Text(
+                                when (selectedType) {
+                                    MovementType.IN -> "Jumlah Masuk$unitSuffix"
+                                    MovementType.OUT -> "Jumlah Keluar$unitSuffix"
+                                    MovementType.ADJUST -> "Stok Akhir Baru$unitSuffix"
+                                }
+                            )
+                        },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        shape = fluentControlShape(defaultRadius = 12.dp, fluentRadius = 6.dp),
+                        colors = glassTextFieldColors(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clearOnPress(
+                                value = amountText,
+                                enabled = !isSaving,
+                                onClear = {
+                                    amountText = ""
+                                    errorMsg = null
+                                },
+                            )
+                            .testTag("adjust_amount_input"),
+                    )
+
+                    if (selectedType != MovementType.ADJUST) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf(1L, 5L, 10L, 25L).forEach { quick ->
+                                FilterChip(
+                                    selected = parsedAmount == quick,
+                                    onClick = {
+                                        amountText = quick.toString()
+                                        errorMsg = null
+                                    },
+                                    label = {
+                                        Text(if (selectedType == MovementType.IN) "+$quick" else "-$quick")
+                                    },
+                                )
+                            }
+                        }
+                    }
+
+                    val previewShape = fluentCardShape(defaultRadius = 12.dp, fluentRadius = 6.dp)
+                    Surface(
+                        shape = previewShape,
+                        color = if (projectedQty < 0) {
+                            MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.78f)
+                        } else {
+                            fluentCardContainerColor(MaterialTheme.colorScheme.surfaceContainerLow)
+                        },
                     contentColor = if (projectedQty < 0) {
                         MaterialTheme.colorScheme.onErrorContainer
                     } else {
@@ -519,7 +608,15 @@ fun StockAdjustDialog(
                         )
                     },
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
+                    shape = fluentControlShape(defaultRadius = 12.dp, fluentRadius = 6.dp),
+                    colors = glassTextFieldColors(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clearOnPress(
+                            value = note,
+                            enabled = !isSaving,
+                            onClear = { note = "" },
+                        ),
                 )
 
                 TransactionDateField(
@@ -537,6 +634,7 @@ fun StockAdjustDialog(
                         color = MaterialTheme.colorScheme.error,
                     )
                 }
+            }
             }
         },
         confirmButton = {
@@ -684,57 +782,68 @@ fun EditMovementDialog(
             }
         },
         text = {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                when {
-                    isSaleLinked -> {
-                        val noteShape = fluentCardShape(defaultRadius = 12.dp, fluentRadius = 6.dp)
-                        Surface(
-                            shape = noteShape,
-                            color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .fluentSurfaceBorder(noteShape),
-                        ) {
-                            Text(
-                                text = "Mutasi ini tercatat otomatis dari Penjualan. Untuk mengubah jumlah kg, edit transaksi di menu Penjualan. Di sini Anda dapat memperbarui catatan dan tanggal.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                modifier = Modifier.padding(12.dp),
-                            )
-                        }
-                    }
-
-                    isManualKgMovement -> {
-                        OutlinedTextField(
-                            value = usedKgText,
-                            onValueChange = { input ->
-                                usedKgText = sanitizeDecimalKgInput(input)
-                                errorMsg = null
-                            },
-                            label = { Text("Bahan Baku Terpakai (kg)") },
-                            suffix = { Text("kg") },
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("edit_movement_used_kg_input"),
-                        )
-
-                        if (parsedUsedKg != null && projectedRemainingKg != null) {
-                            val exceeds = parsedUsedKg > restoredTotalKg + 1e-6
-                            val kgPreviewShape = fluentCardShape(defaultRadius = 12.dp, fluentRadius = 6.dp)
+            CompositionLocalProvider(LocalInsideOverlayWindow provides true) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    when {
+                        isSaleLinked -> {
+                            val noteShape = fluentCardShape(defaultRadius = 12.dp, fluentRadius = 6.dp)
                             Surface(
-                                shape = kgPreviewShape,
-                                color = if (exceeds) {
-                                    MaterialTheme.colorScheme.errorContainer
-                                } else {
-                                    MaterialTheme.colorScheme.surfaceContainerLow
+                                shape = noteShape,
+                                color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.68f),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .fluentSurfaceBorder(noteShape),
+                            ) {
+                                Text(
+                                    text = "Mutasi ini tercatat otomatis dari Penjualan. Untuk mengubah jumlah kg, edit transaksi di menu Penjualan. Di sini Anda dapat memperbarui catatan dan tanggal.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    modifier = Modifier.padding(12.dp),
+                                )
+                            }
+                        }
+
+                        isManualKgMovement -> {
+                            OutlinedTextField(
+                                value = usedKgText,
+                                onValueChange = { input ->
+                                    usedKgText = sanitizeDecimalKgInput(input)
+                                    errorMsg = null
                                 },
+                                label = { Text("Bahan Baku Terpakai (kg)") },
+                                suffix = { Text("kg") },
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
+                                shape = fluentControlShape(defaultRadius = 12.dp, fluentRadius = 6.dp),
+                                colors = glassTextFieldColors(),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clearOnPress(
+                                        value = usedKgText,
+                                        enabled = !isSaving,
+                                        onClear = {
+                                            usedKgText = ""
+                                            errorMsg = null
+                                        },
+                                    )
+                                    .testTag("edit_movement_used_kg_input"),
+                            )
+
+                            if (parsedUsedKg != null && projectedRemainingKg != null) {
+                                val exceeds = parsedUsedKg > restoredTotalKg + 1e-6
+                                val kgPreviewShape = fluentCardShape(defaultRadius = 12.dp, fluentRadius = 6.dp)
+                                Surface(
+                                    shape = kgPreviewShape,
+                                    color = if (exceeds) {
+                                        MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.78f)
+                                    } else {
+                                        fluentCardContainerColor(MaterialTheme.colorScheme.surfaceContainerLow)
+                                    },
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .fluentSurfaceBorder(kgPreviewShape),
@@ -806,8 +915,18 @@ fun EditMovementDialog(
                             },
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            shape = fluentControlShape(defaultRadius = 12.dp, fluentRadius = 6.dp),
+                            colors = glassTextFieldColors(),
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .clearOnPress(
+                                    value = amountText,
+                                    enabled = !isSaving,
+                                    onClear = {
+                                        amountText = ""
+                                        errorMsg = null
+                                    },
+                                )
                                 .testTag("edit_movement_amount_input"),
                         )
 
@@ -815,9 +934,9 @@ fun EditMovementDialog(
                         Surface(
                             shape = sakPreviewShape,
                             color = if (projectedItemSak < 0L) {
-                                MaterialTheme.colorScheme.errorContainer
+                                MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.78f)
                             } else {
-                                MaterialTheme.colorScheme.surfaceContainerLow
+                                fluentCardContainerColor(MaterialTheme.colorScheme.surfaceContainerLow)
                             },
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -857,8 +976,18 @@ fun EditMovementDialog(
                     },
                     label = { Text("Keterangan") },
                     singleLine = true,
+                    shape = fluentControlShape(defaultRadius = 12.dp, fluentRadius = 6.dp),
+                    colors = glassTextFieldColors(),
                     modifier = Modifier
                         .fillMaxWidth()
+                        .clearOnPress(
+                            value = noteText,
+                            enabled = !isSaving,
+                            onClear = {
+                                noteText = ""
+                                errorMsg = null
+                            },
+                        )
                         .testTag("edit_movement_note_input"),
                 )
 
@@ -877,6 +1006,7 @@ fun EditMovementDialog(
                         color = MaterialTheme.colorScheme.error,
                     )
                 }
+            }
             }
         },
         confirmButton = {
@@ -1046,10 +1176,11 @@ fun ManualRawRemainingStockDialog(
             }
         },
         text = {
-            Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
+            CompositionLocalProvider(LocalInsideOverlayWindow provides true) {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
                 if (rawItems.size > 1) {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(
@@ -1102,8 +1233,18 @@ fun ManualRawRemainingStockDialog(
                         suffix = { Text("sak") },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        shape = fluentControlShape(defaultRadius = 12.dp, fluentRadius = 6.dp),
+                        colors = glassTextFieldColors(),
                         modifier = Modifier
                             .weight(1f)
+                            .clearOnPress(
+                                value = sakText,
+                                enabled = !isSaving,
+                                onClear = {
+                                    sakText = ""
+                                    errorMsg = null
+                                },
+                            )
                             .testTag("manual_remaining_sak_input"),
                     )
 
@@ -1118,8 +1259,18 @@ fun ManualRawRemainingStockDialog(
                         suffix = { Text("kg") },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
+                        shape = fluentControlShape(defaultRadius = 12.dp, fluentRadius = 6.dp),
+                        colors = glassTextFieldColors(),
                         modifier = Modifier
                             .weight(1f)
+                            .clearOnPress(
+                                value = kgText,
+                                enabled = !isSaving,
+                                onClear = {
+                                    kgText = ""
+                                    errorMsg = null
+                                },
+                            )
                             .testTag("manual_remaining_kg_input"),
                     )
                 }
@@ -1128,9 +1279,9 @@ fun ManualRawRemainingStockDialog(
                 Surface(
                     shape = remPreviewShape,
                     color = if (isExceedingCurrent) {
-                        MaterialTheme.colorScheme.errorContainer
+                        MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.78f)
                     } else {
-                        MaterialTheme.colorScheme.surfaceContainerLow
+                        fluentCardContainerColor(MaterialTheme.colorScheme.surfaceContainerLow)
                     },
                     contentColor = if (isExceedingCurrent) {
                         MaterialTheme.colorScheme.onErrorContainer
@@ -1208,8 +1359,18 @@ fun ManualRawRemainingStockDialog(
                     label = { Text("Keterangan (opsional)") },
                     placeholder = { Text("Contoh: Cek sisa stok sore") },
                     singleLine = true,
+                    shape = fluentControlShape(defaultRadius = 12.dp, fluentRadius = 6.dp),
+                    colors = glassTextFieldColors(),
                     modifier = Modifier
                         .fillMaxWidth()
+                        .clearOnPress(
+                            value = note,
+                            enabled = !isSaving,
+                            onClear = {
+                                note = ""
+                                errorMsg = null
+                            },
+                        )
                         .testTag("manual_remaining_note_input"),
                 )
 
@@ -1225,7 +1386,7 @@ fun ManualRawRemainingStockDialog(
                     val resetBannerShape = fluentCardShape(defaultRadius = 10.dp, fluentRadius = 6.dp)
                     Surface(
                         shape = resetBannerShape,
-                        color = MaterialTheme.colorScheme.secondaryContainer,
+                        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.72f),
                         contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1251,6 +1412,7 @@ fun ManualRawRemainingStockDialog(
                         color = MaterialTheme.colorScheme.error,
                     )
                 }
+            }
             }
         },
         confirmButton = {
@@ -1378,51 +1540,52 @@ fun ItemDetailSheet(
         contentColor = MaterialTheme.colorScheme.onSurface,
         modifier = Modifier.fluentSheetBorderModifier(sheetShape),
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Top,
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    if (item.sku.isNotBlank()) {
-                        Surface(
-                            shape = fluentControlShape(defaultRadius = 8.dp, fluentRadius = 4.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        ) {
-                            Text(
-                                text = item.sku,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                            )
-                        }
-                        Spacer(Modifier.height(8.dp))
-                    }
-                    Text(
-                        text = item.name,
-                        style = MaterialTheme.typography.headlineSmall,
-                    )
-                }
-                IconButton(onClick = onDismiss) {
-                    Icon(Icons.Filled.Close, contentDescription = "Tutup detail")
-                }
-            }
-
-            val detailCardShape = fluentCardShape(defaultRadius = 18.dp, fluentRadius = 8.dp)
-            Surface(
-                shape = detailCardShape,
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
+        CompositionLocalProvider(LocalInsideOverlayWindow provides true) {
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .fluentSurfaceBorder(detailCardShape),
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = 28.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.Top,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        if (item.sku.isNotBlank()) {
+                            Surface(
+                                shape = fluentControlShape(defaultRadius = 8.dp, fluentRadius = 4.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.66f),
+                            ) {
+                                Text(
+                                    text = item.sku,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                )
+                            }
+                            Spacer(Modifier.height(8.dp))
+                        }
+                        Text(
+                            text = item.name,
+                            style = MaterialTheme.typography.headlineSmall,
+                        )
+                    }
+                    IconButton(onClick = onDismiss) {
+                        Icon(Icons.Filled.Close, contentDescription = "Tutup detail")
+                    }
+                }
+
+                val detailCardShape = fluentCardShape(defaultRadius = 18.dp, fluentRadius = 8.dp)
+                Surface(
+                    shape = detailCardShape,
+                    color = fluentCardContainerColor(MaterialTheme.colorScheme.surfaceContainerLow),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .fluentSurfaceBorder(detailCardShape),
+                ) {
                 Column(
                     modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -1603,6 +1766,7 @@ fun ItemDetailSheet(
                 Text("Hapus Barang dari Inventaris")
             }
         }
+        }
     }
 
     if (showDeleteConfirm) {
@@ -1617,7 +1781,9 @@ fun ItemDetailSheet(
             modifier = Modifier.fluentDialogBorderModifier(deleteDialogShape),
             title = { Text("Hapus Barang?") },
             text = {
-                Text("Barang \"${item.name}\" akan dihapus permanen dari katalog stok Anda.")
+                CompositionLocalProvider(LocalInsideOverlayWindow provides true) {
+                    Text("Barang \"${item.name}\" akan dihapus permanen dari katalog stok Anda.")
+                }
             },
             confirmButton = {
                 Button(
@@ -1677,9 +1843,11 @@ fun StockStatusBadge(status: StockHealthStatus) {
             MaterialTheme.colorScheme.onErrorContainer,
         )
     }
+    val badgeShape = fluentControlShape(defaultRadius = 10.dp, fluentRadius = 4.dp)
     Surface(
-        shape = fluentControlShape(defaultRadius = 10.dp, fluentRadius = 4.dp),
-        color = containerColor,
+        shape = badgeShape,
+        color = containerColor.copy(alpha = 0.78f),
+        modifier = Modifier.glassBlur(shape = badgeShape),
     ) {
         Text(
             text = label,

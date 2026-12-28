@@ -8,6 +8,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -62,6 +63,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -91,13 +93,17 @@ import com.example.data.UiState
 import com.example.ui.InventorySummary
 import com.example.ui.components.formatCompactNumber
 import com.example.ui.components.formatTotalWeightKg
+import com.example.ui.theme.LocalInsideOverlayWindow
+import com.example.ui.theme.clearOnPress
 import com.example.ui.theme.fluentCardBorder
+import com.example.ui.theme.fluentCardContainerColor
 import com.example.ui.theme.fluentCardShape
 import com.example.ui.theme.fluentControlShape
 import com.example.ui.theme.fluentSheetBorderModifier
 import com.example.ui.theme.fluentSheetContainerColor
 import com.example.ui.theme.fluentSheetShape
-import com.example.ui.theme.fluentSurfaceBorder
+import com.example.ui.theme.glassBlur
+import com.example.ui.theme.glassTextFieldColors
 import com.google.firebase.auth.FirebaseUser
 import kotlinx.coroutines.launch
 import java.io.File
@@ -245,14 +251,17 @@ fun ProfileScreen(
             }
 
             item {
+                val detailsCardShape = fluentCardShape(defaultRadius = 22.dp, fluentRadius = 8.dp)
                 Card(
-                    shape = fluentCardShape(defaultRadius = 22.dp, fluentRadius = 8.dp),
+                    shape = detailsCardShape,
                     colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                        containerColor = fluentCardContainerColor(MaterialTheme.colorScheme.surfaceContainerLow),
                         contentColor = MaterialTheme.colorScheme.onSurface,
                     ),
                     border = fluentCardBorder(),
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .glassBlur(shape = detailsCardShape),
                 ) {
                     Column {
                         ProfileDetailRow(
@@ -308,14 +317,17 @@ fun ProfileScreen(
             }
 
             item {
+                val accountCardShape = fluentCardShape(defaultRadius = 22.dp, fluentRadius = 8.dp)
                 Card(
-                    shape = fluentCardShape(defaultRadius = 22.dp, fluentRadius = 8.dp),
+                    shape = accountCardShape,
                     colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                        containerColor = fluentCardContainerColor(MaterialTheme.colorScheme.surfaceContainerLow),
                         contentColor = MaterialTheme.colorScheme.onSurface,
                     ),
                     border = fluentCardBorder(),
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .glassBlur(shape = accountCardShape),
                 ) {
                     Column(
                         modifier = Modifier.padding(16.dp),
@@ -327,7 +339,7 @@ fun ProfileScreen(
                         ) {
                             Surface(
                                 shape = fluentControlShape(defaultRadius = 12.dp, fluentRadius = 6.dp),
-                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.56f),
                                 modifier = Modifier.size(40.dp),
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
@@ -565,16 +577,17 @@ private fun ProfileHeroCard(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(heroShape)
+            .glassBlur(shape = heroShape)
             .background(
                 Brush.linearGradient(
                     colors = listOf(
-                        MaterialTheme.colorScheme.primaryContainer,
-                        MaterialTheme.colorScheme.surfaceContainerHigh,
+                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f),
+                        MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.62f),
                     )
-                )
+                ),
+                shape = heroShape,
             )
-            .fluentSurfaceBorder(heroShape)
+            .border(border = fluentCardBorder(), shape = heroShape)
             .padding(20.dp)
             .testTag("profile_hero_card"),
     ) {
@@ -725,12 +738,15 @@ private fun ProfileActivitySummaryCard(
     totalWeightText: String,
     salesCount: Int,
 ) {
+    val summaryShape = fluentCardShape(defaultRadius = 18.dp, fluentRadius = 8.dp)
     Surface(
-        shape = fluentCardShape(defaultRadius = 18.dp, fluentRadius = 8.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = summaryShape,
+        color = fluentCardContainerColor(MaterialTheme.colorScheme.surfaceContainerLow),
         contentColor = MaterialTheme.colorScheme.onSurface,
         border = fluentCardBorder(),
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .glassBlur(shape = summaryShape),
     ) {
         Row(
             modifier = Modifier
@@ -813,7 +829,7 @@ private fun ProfileDetailRow(
     ) {
         Surface(
             shape = fluentControlShape(defaultRadius = 12.dp, fluentRadius = 6.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.56f),
             modifier = Modifier.size(38.dp),
         ) {
             Box(contentAlignment = Alignment.Center) {
@@ -912,6 +928,7 @@ private fun EditProfileSheet(
         contentColor = MaterialTheme.colorScheme.onSurface,
         modifier = Modifier.fluentSheetBorderModifier(sheetShape),
     ) {
+        CompositionLocalProvider(LocalInsideOverlayWindow provides true) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -929,7 +946,7 @@ private fun EditProfileSheet(
 
             Surface(
                 shape = fluentCardShape(defaultRadius = 16.dp, fluentRadius = 8.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                color = fluentCardContainerColor(MaterialTheme.colorScheme.surfaceContainerLow),
                 border = fluentCardBorder(),
                 modifier = Modifier.fillMaxWidth(),
             ) {
@@ -1010,15 +1027,22 @@ private fun EditProfileSheet(
                 }
             }
 
+            val fieldShape = fluentControlShape(defaultRadius = 14.dp, fluentRadius = 6.dp)
             OutlinedTextField(
                 value = ownerName,
                 onValueChange = { ownerName = it },
                 label = { Text("Nama Pemilik / Pengguna") },
                 placeholder = { Text("Contoh: Budi Santoso") },
                 singleLine = true,
+                shape = fieldShape,
+                colors = glassTextFieldColors(),
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
                 modifier = Modifier
                     .fillMaxWidth()
+                    .clearOnPress(
+                        value = ownerName,
+                        onClear = { ownerName = "" },
+                    )
                     .testTag("profile_owner_name_input"),
             )
 
@@ -1028,9 +1052,15 @@ private fun EditProfileSheet(
                 label = { Text("Nama Toko / Usaha") },
                 placeholder = { Text("Contoh: Sumber Pangan Jaya") },
                 singleLine = true,
+                shape = fieldShape,
+                colors = glassTextFieldColors(),
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
                 modifier = Modifier
                     .fillMaxWidth()
+                    .clearOnPress(
+                        value = businessName,
+                        onClear = { businessName = "" },
+                    )
                     .testTag("profile_business_name_input"),
             )
 
@@ -1060,9 +1090,15 @@ private fun EditProfileSheet(
                 label = { Text("No. Telepon / WhatsApp") },
                 placeholder = { Text("Contoh: 08123456789") },
                 singleLine = true,
+                shape = fieldShape,
+                colors = glassTextFieldColors(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                 modifier = Modifier
                     .fillMaxWidth()
+                    .clearOnPress(
+                        value = phoneNumber,
+                        onClear = { phoneNumber = "" },
+                    )
                     .testTag("profile_phone_input"),
             )
 
@@ -1073,9 +1109,15 @@ private fun EditProfileSheet(
                 placeholder = { Text("Contoh: Jl. Pasar Baru No. 12") },
                 minLines = 2,
                 maxLines = 3,
+                shape = fieldShape,
+                colors = glassTextFieldColors(),
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 modifier = Modifier
                     .fillMaxWidth()
+                    .clearOnPress(
+                        value = businessAddress,
+                        onClear = { businessAddress = "" },
+                    )
                     .testTag("profile_address_input"),
             )
 
@@ -1112,6 +1154,7 @@ private fun EditProfileSheet(
                     Text("Simpan Profil")
                 }
             }
+        }
         }
     }
 }
