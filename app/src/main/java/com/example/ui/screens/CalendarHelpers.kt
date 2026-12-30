@@ -3,10 +3,18 @@ package com.example.ui.screens
 import com.example.data.ExpenseRecord
 import com.example.data.MovementType
 import com.example.data.SaleRecord
+import com.example.data.StockHealthStatus
+import com.example.data.StockItem
 import com.example.data.StockMovement
+import com.example.data.calculateFinishedStockKgExact
+import com.example.data.calculateFinishedStockKgLong
+import com.example.data.calculateRawTotalKg
 import com.example.data.extractMovementUsedKg
 import com.example.data.extractSaleFinishedKg
 import com.example.data.extractSaleManualNote
+import com.example.data.roundKgValue
+import com.example.data.totalWeightKg
+import com.example.ui.InventorySummary
 import com.example.ui.components.formatKgDecimal
 import com.example.ui.components.formatRupiah
 import com.example.ui.components.formatStockQuantity
@@ -510,4 +518,152 @@ private class MutableDayBucket(val dayKey: CalendarDayKey) {
     var expenseCount: Int = 0
     var expenseTotal: Long = 0L
     val activities = mutableListOf<CalendarActivityItem>()
+}
+
+data class DayStockItemSnapshot(
+    val item: StockItem,
+    val dayNetDeltaKg: Double = 0.0,
+    val dayMovementCount: Int = 0,
+    val dayNetDeltaSacks: Long = 0L,
+)
+
+data class DayStockSummary(
+    val dayKey: CalendarDayKey,
+    val items: List<DayStockItemSnapshot>,
+    val rawTotalSacks: Long = 0L,
+    val rawTotalExtraKg: Double = 0.0,
+    val rawTotalKg: Double = 0.0,
+    val finishedStockKgExact: Double = 0.0,
+    val finishedStockKgLong: Long = 0L,
+    val totalValue: Long = 0L,
+    val lowStockCount: Int = 0,
+    val outOfStockCount: Int = 0,
+) {
+    fun toInventorySummary(): InventorySummary = InventorySummary(
+        totalProducts = items.size,
+        totalUnits = rawTotalSacks,
+        totalExtraKg = rawTotalExtraKg,
+        totalValue = totalValue,
+        lowStockCount = lowStockCount,
+        outOfStockCount = outOfStockCount,
+    )
+}
+
+private val KG_ADDED_NOTE_REGEX = Regex("""\+(\d+(?:[.,]\d+)?)\s*kg""")
+
+fun extractMovementAddedKg(movement: StockMovement): Double? =
+    KG_ADDED_NOTE_REGEX.find(movement.note)
+        ?.groupValues
+        ?.getOrNull(1)
+        ?.replace(',', '.')
+        ?.toDoubleOrNull()
+        ?.let(::roundKgValue)
+
+fun movementSignedKgImpact(
+    movement: StockMovement,
+    sackWeightKg: Int,
+): Double {
+    val safeSackWeight = sackWeightKg.coerceAtLeast(1).toDouble()
+    val trimmedNote = movement.note.trim()
+    val addedKg = extractMovementAddedKg(movement)
+    val usedKg = extractMovementUsedKg(movement)
+
+    return when {
+        trimmedNote.startsWith("Stok awal barang baru", ignoreCase = true) ->
+            roundKgValue(movement.delta * safeSackWeight + (addedKg ?: 0.0))
+
+        trimmedNote.startsWith("Produksi", ignoreCase = true) && addedKg != null ->
+            addedKg
+
+        usedKg != null ->
+            -usedKg
+
+        else ->
+            roundKgValue(movement.delta * safeSackWeight)
+    }
+}
+
+fun calculateStockSnapshotForDay(
+    items: List<StockItem>,
+    movements: List<StockMovement>,
+    targetDayKey: CalendarDayKey,
+    sackWeightKg: Int,
+    todayKey: CalendarDayKey = todayCalendarDayKey(),
+    timeZone: TimeZone = TimeZone.getDefault(),
+): DayStockSummary {
+    val safeSackWeight = sackWeightKg.coerceAtLeast(1).toDouble()
+    val movementsByItem = movements.groupBy { it.itemId }
+
+    val snapshots = items.map { item ->
+        val itemMovements = movementsByItem[item.id].orEmpty()
+        val onDayMovements = itemMovements.filter { mov ->
+            val movDay = timestampToDayKey(mov.createdAt, timeZone) ?: todayKey
+            movDay == targetDayKey
+        }
+        val dayNetDeltaKg = roundKgValue(onDayMovements.sumOf { movementSignedKgImpact(it, sackWeightKg) })
+        val dayNetDeltaSacks = onDayMovements.sumOf { it.delta }
+
+        val snapshotItem = if (targetDayKey >= todayKey) {
+            item
+        } else {
+            val futureMovements = itemMovements.filter { mov ->
+                val movDay = timestampToDayKey(mov.createdAt, timeZone) ?: todayKey
+                movDay > targetDayKey
+            }
+            val createdDay = timestampToDayKey(item.createdAt, timeZone)
+            val hasNoPriorOrSameDayMovements = itemMovements.none { mov ->
+                val movDay = timestampToDayKey(mov.createdAt, timeZone) ?: todayKey
+                movDay <= targetDayKey
+            }
+
+            val dayTotalKg = if (
+                createdDay != null &&
+                createdDay > targetDayKey &&
+                hasNoPriorOrSameDayMovements
+            ) {
+                0.0
+            } else {
+                val futureNetKg = futureMovements.sumOf { movementSignedKgImpact(it, sackWeightKg) }
+                roundKgValue((item.totalWeightKg(sackWeightKg) - futureNetKg).coerceAtLeast(0.0))
+            }
+
+            val daySak = kotlin.math.floor(dayTotalKg / safeSackWeight + 1e-9).toLong()
+                .coerceIn(0L, 10_000_000L)
+            val dayExtraKg = roundKgValue((dayTotalKg - daySak * safeSackWeight).coerceAtLeast(0.0))
+                .coerceIn(0.0, 10_000_000.0)
+            item.copy(quantity = daySak, extraKg = dayExtraKg)
+        }
+
+        DayStockItemSnapshot(
+            item = snapshotItem,
+            dayNetDeltaKg = dayNetDeltaKg,
+            dayMovementCount = onDayMovements.size,
+            dayNetDeltaSacks = dayNetDeltaSacks,
+        )
+    }
+
+    val snapshotItems = snapshots.map { it.item }
+    val rawItems = snapshotItems.filter { !it.isFinishedGood }
+    val rawTotalSacks = rawItems.sumOf { it.quantity }
+    val rawTotalExtraKg = roundKgValue(rawItems.sumOf { it.extraKg })
+    val rawTotalKg = calculateRawTotalKg(snapshotItems, sackWeightKg)
+    val finishedKgExact = calculateFinishedStockKgExact(rawTotalKg)
+    val finishedKgLong = calculateFinishedStockKgLong(rawTotalKg)
+
+    return DayStockSummary(
+        dayKey = targetDayKey,
+        items = snapshots,
+        rawTotalSacks = rawTotalSacks,
+        rawTotalExtraKg = rawTotalExtraKg,
+        rawTotalKg = rawTotalKg,
+        finishedStockKgExact = finishedKgExact,
+        finishedStockKgLong = finishedKgLong,
+        totalValue = rawItems.sumOf { it.totalValue },
+        lowStockCount = snapshotItems.count {
+            it.effectiveStockStatus(finishedKgLong) == StockHealthStatus.LOW_STOCK
+        },
+        outOfStockCount = snapshotItems.count {
+            it.effectiveStockStatus(finishedKgLong) == StockHealthStatus.OUT_OF_STOCK
+        },
+    )
 }

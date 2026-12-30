@@ -85,6 +85,7 @@ import com.example.data.SaleRecord
 import com.example.data.StockItem
 import com.example.data.StockMovement
 import com.example.data.calculateRawTotalKg
+import com.example.ui.components.DayStockBreakdownCard
 import com.example.ui.components.EditMovementDialog
 import com.example.ui.components.EditSaleDialog
 import com.example.ui.components.ExpenseFormDialog
@@ -274,6 +275,15 @@ fun CalendarScreen(
         summarizeMonthBuckets(dayBuckets, displayedYear, displayedMonth0)
     }
     val selectedBucket = dayBuckets[selectedDayKey] ?: CalendarDayBucket(selectedDayKey)
+    val selectedDayStock = remember(items, movements, selectedDayKey, sackWeightKg, today) {
+        calculateStockSnapshotForDay(
+            items = items,
+            movements = movements,
+            targetDayKey = selectedDayKey,
+            sackWeightKg = sackWeightKg,
+            todayKey = today,
+        )
+    }
     val filteredActivities = remember(selectedBucket, activeFilter) {
         selectedBucket.activities.filter { activity ->
             when (activeFilter) {
@@ -420,6 +430,17 @@ fun CalendarScreen(
                                 },
                             )
                         }
+                        if (selectedDayKey <= today && items.isNotEmpty()) {
+                            item(key = "calendar_wide_day_stock") {
+                                DayStockBreakdownCard(
+                                    daySummary = selectedDayStock,
+                                    todayKey = today,
+                                    useSackUnit = useSackUnit,
+                                    sackWeightKg = sackWeightKg,
+                                    testTagPrefix = "calendar_day_stock",
+                                )
+                            }
+                        }
                         if (filteredActivities.isEmpty()) {
                             item {
                                 EmptyDayActivityCard(activeFilter = activeFilter)
@@ -497,6 +518,17 @@ fun CalendarScreen(
                                 null
                             },
                         )
+                    }
+                    if (selectedDayKey <= today && items.isNotEmpty()) {
+                        item(key = "calendar_compact_day_stock") {
+                            DayStockBreakdownCard(
+                                daySummary = selectedDayStock,
+                                todayKey = today,
+                                useSackUnit = useSackUnit,
+                                sackWeightKg = sackWeightKg,
+                                testTagPrefix = "calendar_day_stock",
+                            )
+                        }
                     }
                     if (filteredActivities.isEmpty()) {
                         item {

@@ -28,6 +28,7 @@ import com.example.ui.screens.CalendarDayKey
 import com.example.ui.screens.aggregateCalendarBuckets
 import com.example.ui.screens.buildMonthGridCells
 import com.example.ui.screens.calculateMillisUntilNextMidnight
+import com.example.ui.screens.calculateStockSnapshotForDay
 import com.example.ui.screens.dayKeyRangeMillis
 import com.example.ui.screens.dayKeyToTransactionTimestamp
 import com.example.ui.screens.dayKeyToUtcDatePickerMillis
@@ -541,29 +542,6 @@ class ExampleUnitTest {
   }
 
   @Test
-  fun `AppSettings resolves Fluent Design System independently per applied theme`() {
-    val settings = AppSettings(
-      themeMode = ThemeMode.LIGHT,
-      fluentByTheme = mapOf(
-        ThemeMode.LIGHT to true,
-        ThemeMode.DARK to false,
-        ThemeMode.GRADIENT to true,
-        ThemeMode.IMAGE to false,
-      ),
-    )
-
-    assertTrue(settings.isFluentEnabledFor(ThemeMode.LIGHT))
-    assertFalse(settings.isFluentEnabledFor(ThemeMode.DARK))
-    assertTrue(settings.isFluentEnabledFor(ThemeMode.GRADIENT))
-    assertFalse(settings.isFluentEnabledFor(ThemeMode.IMAGE))
-    assertTrue(settings.isFluentDesignActive)
-
-    assertFalse(settings.copy(themeMode = ThemeMode.DARK).isFluentDesignActive)
-    assertTrue(settings.copy(themeMode = ThemeMode.GRADIENT).isFluentDesignActive)
-    assertFalse(settings.copy(themeMode = ThemeMode.IMAGE).isFluentDesignActive)
-  }
-
-  @Test
   fun `buildMonthGridCells generates 42 aligned cells and shifts months accurately`() {
     val dec2026 = buildMonthGridCells(2026, Calendar.DECEMBER)
     assertEquals(42, dec2026.size)
@@ -769,5 +747,129 @@ class ExampleUnitTest {
     assertEquals("Hari Ini", formatRelativeDayLabel(todayKey, todayKey))
     assertEquals("Kemarin", formatRelativeDayLabel(yesterdayKey, todayKey))
     assertEquals("20 Des 2026", formatRelativeDayLabel(CalendarDayKey(2026, Calendar.DECEMBER, 20), todayKey))
+  }
+
+  @Test
+  fun `calculateStockSnapshotForDay reconstructs exact sak and kg per historical date`() {
+    val utc = TimeZone.getTimeZone("UTC")
+    fun ts(day: Int, hour: Int): Timestamp {
+      val cal = Calendar.getInstance(utc).apply {
+        clear()
+        set(2026, Calendar.DECEMBER, day, hour, 0, 0)
+      }
+      return Timestamp(cal.time)
+    }
+
+    val day24 = CalendarDayKey(2026, Calendar.DECEMBER, 24)
+    val day25 = CalendarDayKey(2026, Calendar.DECEMBER, 25)
+    val day26 = CalendarDayKey(2026, Calendar.DECEMBER, 26)
+    val day27 = CalendarDayKey(2026, Calendar.DECEMBER, 27)
+
+    // Timeline for Beras (25 kg/sak):
+    // Dec 25 09:00 -> created with 10 sak (250 kg)
+    // Dec 25 14:00 -> sale uses -8 kg -> 242 kg (9 sak + 17 kg)
+    // Dec 26 10:00 -> restock +2 sak (+50 kg) -> 292 kg (11 sak + 17 kg)
+    // Dec 27 16:00 -> manual remaining stock -17.74 kg -> 274.26 kg (10 sak + 24.26 kg)
+    val liveRaw = StockItem(
+      id = "raw_1",
+      name = "Beras",
+      quantity = 10L,
+      extraKg = 24.26,
+      minStock = 2L,
+      price = 250_000L,
+      createdAt = ts(25, 9),
+    )
+    val liveFinished = StockItem(
+      id = "fin_1",
+      name = "Tepung",
+      quantity = 0L,
+      extraKg = 0.0,
+      minStock = 10L,
+      price = 15_000L,
+      notes = "Bahan jadi",
+      createdAt = ts(25, 9),
+    )
+    val movements = listOf(
+      StockMovement(
+        id = "m1",
+        itemId = "raw_1",
+        itemName = "Beras",
+        type = MovementType.IN.name,
+        delta = 10L,
+        previousQty = 0L,
+        newQty = 10L,
+        note = "Stok awal barang baru",
+        createdAt = ts(25, 9),
+      ),
+      StockMovement(
+        id = "m2",
+        itemId = "raw_1",
+        itemName = "Beras",
+        type = MovementType.OUT.name,
+        delta = -1L,
+        previousQty = 10L,
+        newQty = 9L,
+        note = "Penjualan Tepung (10 kg) [-8 kg bahan baku]",
+        createdAt = ts(25, 14),
+      ),
+      StockMovement(
+        id = "m3",
+        itemId = "raw_1",
+        itemName = "Beras",
+        type = MovementType.IN.name,
+        delta = 2L,
+        previousQty = 9L,
+        newQty = 11L,
+        note = "Restok pagi",
+        createdAt = ts(26, 10),
+      ),
+      StockMovement(
+        id = "m4",
+        itemId = "raw_1",
+        itemName = "Beras",
+        type = MovementType.OUT.name,
+        delta = -1L,
+        previousQty = 11L,
+        newQty = 10L,
+        note = "Cek sore [-17,74 kg bahan baku]",
+        createdAt = ts(27, 16),
+      ),
+    )
+
+    val items = listOf(liveRaw, liveFinished)
+
+    // Before creation (Dec 24): 0 sak, 0 kg
+    val snap24 = calculateStockSnapshotForDay(items, movements, day24, sackWeightKg = 25, todayKey = day27, timeZone = utc)
+    val raw24 = snap24.items.first { it.item.id == "raw_1" }
+    assertEquals(0L, raw24.item.quantity)
+    assertEquals(0.0, raw24.item.extraKg, 1e-6)
+    assertEquals(0.0, snap24.rawTotalKg, 1e-6)
+    assertEquals(0, raw24.dayMovementCount)
+
+    // End of Dec 25: 9 sak + 17 kg = 242 kg, finished capacity = 302.5 kg
+    val snap25 = calculateStockSnapshotForDay(items, movements, day25, sackWeightKg = 25, todayKey = day27, timeZone = utc)
+    val raw25 = snap25.items.first { it.item.id == "raw_1" }
+    assertEquals(9L, raw25.item.quantity)
+    assertEquals(17.0, raw25.item.extraKg, 1e-6)
+    assertEquals(242.0, snap25.rawTotalKg, 1e-6)
+    assertEquals(302.5, snap25.finishedStockKgExact, 1e-6)
+    assertEquals(2, raw25.dayMovementCount)
+    assertEquals(242.0, raw25.dayNetDeltaKg, 1e-6)
+
+    // End of Dec 26: 11 sak + 17 kg = 292 kg, day delta = +50 kg
+    val snap26 = calculateStockSnapshotForDay(items, movements, day26, sackWeightKg = 25, todayKey = day27, timeZone = utc)
+    val raw26 = snap26.items.first { it.item.id == "raw_1" }
+    assertEquals(11L, raw26.item.quantity)
+    assertEquals(17.0, raw26.item.extraKg, 1e-6)
+    assertEquals(292.0, snap26.rawTotalKg, 1e-6)
+    assertEquals(50.0, raw26.dayNetDeltaKg, 1e-6)
+
+    // Today (Dec 27): matches live stock 10 sak + 24.26 kg = 274.26 kg, day delta = -17.74 kg
+    val snap27 = calculateStockSnapshotForDay(items, movements, day27, sackWeightKg = 25, todayKey = day27, timeZone = utc)
+    val raw27 = snap27.items.first { it.item.id == "raw_1" }
+    assertEquals(10L, raw27.item.quantity)
+    assertEquals(24.26, raw27.item.extraKg, 1e-6)
+    assertEquals(274.26, snap27.rawTotalKg, 1e-6)
+    assertEquals(-17.74, raw27.dayNetDeltaKg, 1e-6)
   }
 }

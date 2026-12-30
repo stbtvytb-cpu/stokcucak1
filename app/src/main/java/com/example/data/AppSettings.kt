@@ -31,16 +31,17 @@ enum class GradientPreset(val label: String) {
 }
 
 enum class ImageBackgroundPreset(val label: String) {
-    PINE_GOLD("Pinus Emas"),
-    MIDNIGHT_SAPPHIRE("Safir Malam"),
-    WARM_TERRACOTTA("Tembaga"),
-    OBSIDIAN_BRONZE("Obsidian"),
+    OCEAN_AMBER("Ombak Amber"),
+    DEEP_OCEAN("Samudra Biru"),
+    SILK_BLOOM("Sutra Senja"),
+    PRISM_WAVE("Prisma Warna"),
+    GLASS_BLOCKS("Kaca Abstrak"),
 }
 
 data class AppSettings(
     val themeMode: ThemeMode = ThemeMode.DARK,
     val gradientPreset: GradientPreset = GradientPreset.EMERALD_PINE,
-    val imagePreset: ImageBackgroundPreset = ImageBackgroundPreset.PINE_GOLD,
+    val imagePreset: ImageBackgroundPreset = ImageBackgroundPreset.OCEAN_AMBER,
     val customBackgroundImagePath: String = "",
     val customBackgroundVersion: Long = 0L,
     val customBackgroundSeedColor: Int? = null,
@@ -58,13 +59,7 @@ data class AppSettings(
     val businessAddress: String = "",
     val customProfileImagePath: String = "",
     val customProfileImageVersion: Long = 0L,
-    val fluentByTheme: Map<ThemeMode, Boolean> = ThemeMode.entries.associateWith { false },
-) {
-    fun isFluentEnabledFor(mode: ThemeMode): Boolean = fluentByTheme[mode] == true
-
-    val isFluentDesignActive: Boolean
-        get() = isFluentEnabledFor(themeMode)
-}
+)
 
 class SettingsStore(context: Context) {
     private val appContext = context.applicationContext
@@ -80,9 +75,9 @@ class SettingsStore(context: Context) {
         val rawGradient = prefs.getString(KEY_GRADIENT_PRESET, GradientPreset.EMERALD_PINE.name)
         val gradientPreset = GradientPreset.entries.firstOrNull { it.name == rawGradient }
             ?: GradientPreset.EMERALD_PINE
-        val rawImagePreset = prefs.getString(KEY_IMAGE_PRESET, ImageBackgroundPreset.PINE_GOLD.name)
+        val rawImagePreset = prefs.getString(KEY_IMAGE_PRESET, ImageBackgroundPreset.OCEAN_AMBER.name)
         val imagePreset = ImageBackgroundPreset.entries.firstOrNull { it.name == rawImagePreset }
-            ?: ImageBackgroundPreset.PINE_GOLD
+            ?: ImageBackgroundPreset.OCEAN_AMBER
         val savedImagePath = prefs.getString(KEY_CUSTOM_BG_PATH, "").orEmpty()
         val validImagePath = if (savedImagePath.isNotBlank() && File(savedImagePath).exists()) {
             savedImagePath
@@ -136,9 +131,6 @@ class SettingsStore(context: Context) {
                 prefs.getLong(KEY_CUSTOM_PROFILE_IMAGE_VERSION, 0L)
             } else {
                 0L
-            },
-            fluentByTheme = ThemeMode.entries.associateWith { mode ->
-                prefs.getBoolean(fluentKeyFor(mode), false)
             },
         )
     }
@@ -319,14 +311,6 @@ class SettingsStore(context: Context) {
         }
         editor.apply()
         _settings.value = _settings.value.copy(manualPrimaryColorArgb = colorArgb)
-    }
-
-    fun setFluentDesign(mode: ThemeMode, enabled: Boolean) {
-        prefs.edit().putBoolean(fluentKeyFor(mode), enabled).apply()
-        val updated = _settings.value.fluentByTheme.toMutableMap().apply {
-            put(mode, enabled)
-        }
-        _settings.value = _settings.value.copy(fluentByTheme = updated)
     }
 
     fun setDefaultMinStock(value: Long) {
@@ -557,8 +541,5 @@ class SettingsStore(context: Context) {
         const val KEY_BUSINESS_ADDRESS = "profile_business_address"
         const val KEY_CUSTOM_PROFILE_IMAGE_PATH = "profile_custom_avatar_path"
         const val KEY_CUSTOM_PROFILE_IMAGE_VERSION = "profile_custom_avatar_version"
-        const val KEY_FLUENT_PREFIX = "theme_fluent_design_"
-
-        fun fluentKeyFor(mode: ThemeMode): String = "$KEY_FLUENT_PREFIX${mode.name}"
     }
 }

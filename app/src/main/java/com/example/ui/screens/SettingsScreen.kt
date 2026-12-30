@@ -189,7 +189,6 @@ fun SettingsScreen(
     onClearCustomBackgroundImage: () -> Unit = {},
     onSetManualPrimaryColor: (Int?) -> Unit = {},
     onSetDynamicColor: (Boolean) -> Unit,
-    onSetFluentDesign: (ThemeMode, Boolean) -> Unit = { _, _ -> },
     onSetDefaultMinStock: (Long) -> Unit,
     onSetShowLowStockAlerts: (Boolean) -> Unit,
     onSetConfirmBeforeDelete: (Boolean) -> Unit,
@@ -259,7 +258,6 @@ fun SettingsScreen(
                 onClearCustomBackgroundImage = onClearCustomBackgroundImage,
                 onSetManualPrimaryColor = onSetManualPrimaryColor,
                 onSetDynamicColor = onSetDynamicColor,
-                onSetFluentDesign = onSetFluentDesign,
                 onNotify = onNotify,
             )
 
@@ -421,21 +419,14 @@ private fun SettingsMainMenu(
                     SettingsMenuRow(
                         iconRes = R.drawable.ic_flat_palette,
                         title = "Tampilan & Tema",
-                        subtitle = buildString {
-                            append(
-                                when (settings.themeMode) {
-                                    ThemeMode.LIGHT -> if (settings.dynamicColor) "Terang • Warna Dinamis" else "Terang"
-                                    ThemeMode.DARK -> if (settings.dynamicColor) "Gelap • Warna Dinamis" else "Gelap"
-                                    ThemeMode.GRADIENT -> "Gradient • ${settings.gradientPreset.label}"
-                                    ThemeMode.IMAGE -> if (settings.customBackgroundImagePath.isNotBlank()) {
-                                        "Gambar • Unggahan Perangkat"
-                                    } else {
-                                        "Gambar • ${settings.imagePreset.label}"
-                                    }
-                                }
-                            )
-                            if (settings.isFluentDesignActive) {
-                                append(" • Fluent")
+                        subtitle = when (settings.themeMode) {
+                            ThemeMode.LIGHT -> if (settings.dynamicColor) "Terang • Warna Dinamis" else "Terang"
+                            ThemeMode.DARK -> if (settings.dynamicColor) "Gelap • Warna Dinamis" else "Gelap"
+                            ThemeMode.GRADIENT -> "Gradient • ${settings.gradientPreset.label}"
+                            ThemeMode.IMAGE -> if (settings.customBackgroundImagePath.isNotBlank()) {
+                                "Gambar • Unggahan Perangkat"
+                            } else {
+                                "Gambar • ${settings.imagePreset.label}"
                             }
                         },
                         testTag = "submenu_appearance",
@@ -754,7 +745,6 @@ private fun AppearanceSubMenu(
     onClearCustomBackgroundImage: () -> Unit,
     onSetManualPrimaryColor: (Int?) -> Unit,
     onSetDynamicColor: (Boolean) -> Unit,
-    onSetFluentDesign: (ThemeMode, Boolean) -> Unit,
     onNotify: (String) -> Unit,
 ) {
     val context = LocalContext.current
@@ -887,58 +877,6 @@ private fun AppearanceSubMenu(
                             onClick = { onSetThemeMode(ThemeMode.IMAGE) },
                             modifier = Modifier.weight(1f),
                         )
-                    }
-                }
-            }
-
-            item {
-                val fluentCardShape = fluentCardShape(defaultRadius = 20.dp)
-                Card(
-                    shape = fluentCardShape,
-                    colors = CardDefaults.cardColors(
-                        containerColor = fluentCardContainerColor(MaterialTheme.colorScheme.surfaceContainerLow),
-                        contentColor = MaterialTheme.colorScheme.onSurface,
-                    ),
-                    border = fluentCardBorder(),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .glassBlur(shape = fluentCardShape),
-                ) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Text(
-                            text = "Pengaturan Fluent per Tema",
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        val chipColors = FilterChipDefaults.filterChipColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.56f),
-                            labelColor = MaterialTheme.colorScheme.onSurface,
-                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.82f),
-                            selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                        )
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            ThemeMode.entries.forEach { mode ->
-                                val enabledForMode = settings.isFluentEnabledFor(mode)
-                                FilterChip(
-                                    selected = enabledForMode,
-                                    onClick = { onSetFluentDesign(mode, !enabledForMode) },
-                                    colors = chipColors,
-                                    label = {
-                                        Text(
-                                            text = if (enabledForMode) "${mode.label}: Aktif" else "${mode.label}: Nonaktif",
-                                        )
-                                    },
-                                    modifier = Modifier.testTag("fluent_theme_chip_${mode.name.lowercase()}"),
-                                )
-                            }
-                        }
                     }
                 }
             }
@@ -1192,6 +1130,9 @@ private fun AppearanceSubMenu(
                                                 )
                                             }
                                         }
+                                    }
+                                    if (rowPresets.size == 1) {
+                                        Spacer(modifier = Modifier.weight(1f))
                                     }
                                 }
                             }
@@ -1863,24 +1804,6 @@ private fun ThemeChoiceCard(
                             error = painterResource(presetDrawable),
                             contentScale = ContentScale.Crop,
                             modifier = Modifier.fillMaxSize(),
-                        )
-                    }
-                }
-
-                if (settings.isFluentEnabledFor(mode)) {
-                    Surface(
-                        shape = fluentControlShape(defaultRadius = 6.dp, fluentRadius = 4.dp),
-                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.94f),
-                        modifier = Modifier
-                            .align(Alignment.TopStart)
-                            .padding(6.dp),
-                    ) {
-                        Text(
-                            text = "Fluent",
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                         )
                     }
                 }

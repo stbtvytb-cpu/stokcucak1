@@ -83,6 +83,7 @@ import com.example.data.extractMovementUsedKg
 import com.example.ui.InventorySummary
 import com.example.ui.components.DashboardDateTrackerCard
 import com.example.ui.components.DashboardDaySummaryCard
+import com.example.ui.components.DayStockBreakdownCard
 import com.example.ui.components.EditMovementDialog
 import com.example.ui.components.EditSaleDialog
 import com.example.ui.components.ExpenseFormDialog
@@ -106,6 +107,7 @@ fun DashboardScreen(
     summary: InventorySummary,
     onAddNewItem: () -> Unit,
     onOpenCatalogLowStock: () -> Unit,
+    onOpenCatalog: (() -> Unit)? = null,
     onOpenHistory: () -> Unit,
     onQuickRestock: (StockItem) -> Unit,
     onOpenItemDetail: (StockItem) -> Unit,
@@ -282,6 +284,22 @@ fun DashboardScreen(
             }
             val selectedDayBucket = calendarBuckets[safeSelectedDayKey] ?: CalendarDayBucket(safeSelectedDayKey)
             val filteredDayActivities = selectedDayBucket.activities
+            val dayStockSummary = remember(allItems, allMovements, safeSelectedDayKey, sackWeightKg, todayKey) {
+                calculateStockSnapshotForDay(
+                    items = allItems,
+                    movements = allMovements,
+                    targetDayKey = safeSelectedDayKey,
+                    sackWeightKg = sackWeightKg,
+                    todayKey = todayKey,
+                )
+            }
+            val dayBannerSummary = if (safeSelectedDayKey >= todayKey) {
+                summary
+            } else {
+                dayStockSummary.toInventorySummary()
+            }
+            val dayBannerItems = remember(dayStockSummary) { dayStockSummary.items.map { it.item } }
+            val dayBannerRawItems = remember(dayBannerItems) { dayBannerItems.filter { !it.isFinishedGood } }
 
             fun selectCalendarDay(key: CalendarDayKey) {
                 val safeKey = if (key > todayKey) todayKey else key
@@ -332,8 +350,8 @@ fun DashboardScreen(
                 item {
                     WelcomeSummaryBanner(
                         userName = userName,
-                        items = if (rawItems.isNotEmpty()) rawItems else allItems,
-                        summary = summary,
+                        items = if (dayBannerRawItems.isNotEmpty()) dayBannerRawItems else dayBannerItems,
+                        summary = dayBannerSummary,
                         sackWeightKg = sackWeightKg,
                         todayDateText = formatTodayShortDate(safeSelectedDayKey),
                         onOpenCalendar = onOpenCalendar,
@@ -368,6 +386,22 @@ fun DashboardScreen(
                         dayBuckets = calendarBuckets,
                         onSelectDayKey = ::selectCalendarDay,
                     )
+                }
+
+                if (allItems.isNotEmpty()) {
+                    item {
+                        DayStockBreakdownCard(
+                            daySummary = dayStockSummary,
+                            todayKey = todayKey,
+                            useSackUnit = useSackUnit,
+                            sackWeightKg = sackWeightKg,
+                            onItemClick = { snap ->
+                                itemsById[snap.item.id]?.let(onOpenItemDetail)
+                            },
+                            onOpenCatalog = onOpenCatalog,
+                            testTagPrefix = "dashboard_day_stock",
+                        )
+                    }
                 }
 
                 if (filteredDayActivities.isEmpty()) {

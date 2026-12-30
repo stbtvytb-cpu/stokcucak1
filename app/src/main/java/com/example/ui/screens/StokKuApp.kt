@@ -94,7 +94,6 @@ import com.example.ui.components.ItemDetailSheet
 import com.example.ui.components.ItemFormSheet
 import com.example.ui.components.StockAdjustDialog
 import androidx.compose.material3.HorizontalDivider
-import com.example.ui.theme.LocalFluentDesignEnabled
 import com.example.ui.theme.LocalInsideOverlayWindow
 import com.example.ui.theme.ThemeBackdropBox
 import com.example.ui.theme.fluentCardShape
@@ -135,7 +134,6 @@ fun StokKuApp(
     onClearCustomBackgroundImage: () -> Unit = {},
     onSetManualPrimaryColor: (Int?) -> Unit = {},
     onSetDynamicColor: (Boolean) -> Unit,
-    onSetFluentDesign: (ThemeMode, Boolean) -> Unit = { _, _ -> },
     onSetDefaultMinStock: (Long) -> Unit,
     onSetShowLowStockAlerts: (Boolean) -> Unit,
     onSetConfirmBeforeDelete: (Boolean) -> Unit,
@@ -220,7 +218,6 @@ fun StokKuApp(
 
     val allItems = (itemsState as? UiState.Success)?.data.orEmpty()
     val selectedItem = selectedItemId?.let { id -> allItems.firstOrNull { it.id == id } }
-    val isFluent = LocalFluentDesignEnabled.current
     val isFullCalendarOpen = !showProfile && !showSettings && showCalendar
 
     ThemeBackdropBox(settings = settings, modifier = modifier) {
@@ -243,9 +240,9 @@ fun StokKuApp(
                             ),
                             modifier = Modifier.glassBlur(
                                 shape = RoundedCornerShape(0.dp),
-                                blurRadius = 24.dp,
+                                blurRadius = 26.dp,
                                 tintColor = MaterialTheme.colorScheme.surfaceContainerLow.copy(
-                                    alpha = if (isFluent) 0.48f else 0.54f
+                                    alpha = 0.36f
                                 ),
                             ),
                         title = {
@@ -425,9 +422,9 @@ fun StokKuApp(
                             containerColor = Color.Transparent,
                             modifier = Modifier.glassBlur(
                                 shape = RoundedCornerShape(0.dp),
-                                blurRadius = 26.dp,
+                                blurRadius = 28.dp,
                                 tintColor = MaterialTheme.colorScheme.surfaceContainerLow.copy(
-                                    alpha = if (isFluent) 0.52f else 0.60f
+                                    alpha = 0.38f
                                 ),
                             ),
                         ) {
@@ -486,9 +483,9 @@ fun StokKuApp(
                             .fillMaxHeight()
                             .glassBlur(
                                 shape = RoundedCornerShape(0.dp),
-                                blurRadius = 26.dp,
+                                blurRadius = 28.dp,
                                 tintColor = MaterialTheme.colorScheme.surfaceContainerLow.copy(
-                                    alpha = if (isFluent) 0.52f else 0.60f
+                                    alpha = 0.38f
                                 ),
                             ),
                     ) {
@@ -532,12 +529,6 @@ fun StokKuApp(
                             )
                         }
                         Spacer(Modifier.weight(1f))
-                    }
-                    if (isFluent) {
-                        VerticalDivider(
-                            thickness = 1.dp,
-                            color = fluentHairlineDividerColor(),
-                        )
                     }
                 }
 
@@ -610,7 +601,6 @@ fun StokKuApp(
                                     onClearCustomBackgroundImage = onClearCustomBackgroundImage,
                                     onSetManualPrimaryColor = onSetManualPrimaryColor,
                                     onSetDynamicColor = onSetDynamicColor,
-                                    onSetFluentDesign = onSetFluentDesign,
                                     onSetDefaultMinStock = onSetDefaultMinStock,
                                     onSetShowLowStockAlerts = onSetShowLowStockAlerts,
                                     onSetConfirmBeforeDelete = onSetConfirmBeforeDelete,
@@ -712,6 +702,10 @@ fun StokKuApp(
                                             viewModel.selectCatalogFilter(CatalogFilter.LOW_STOCK)
                                             currentTab = AppTab.CATALOG
                                         },
+                                        onOpenCatalog = {
+                                            viewModel.selectCatalogFilter(CatalogFilter.ALL)
+                                            currentTab = AppTab.CATALOG
+                                        },
                                         onOpenHistory = { currentTab = AppTab.HISTORY },
                                         onQuickRestock = { item ->
                                             adjustTarget = item to MovementType.IN
@@ -809,6 +803,7 @@ fun StokKuApp(
                                         onUpdateRawRemainingStock = viewModel::updateRawRemainingStock,
                                         onResetRawRemainingStock = viewModel::resetRawRemainingStock,
                                         selectedDayKey = selectedDayKey,
+                                        onSelectDayKey = viewModel::selectWorkingDay,
                                         onOpenCalendar = { showCalendar = true },
                                     )
                                     AppTab.PRODUCTION -> ProductionScreen(

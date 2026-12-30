@@ -24,16 +24,19 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,18 +48,24 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.data.SalesFinancialSummary
+import com.example.data.roundKgValue
 import com.example.ui.screens.CalendarDayBucket
 import com.example.ui.screens.CalendarDayKey
+import com.example.ui.screens.DayStockItemSnapshot
+import com.example.ui.screens.DayStockSummary
 import com.example.ui.screens.formatDayShortName
 import com.example.ui.screens.formatFullIndonesianDate
 import com.example.ui.screens.formatRelativeDayLabel
+import com.example.ui.screens.formatTodayShortDate
 import com.example.ui.screens.shiftCalendarDay
 import com.example.ui.theme.fluentCardBorder
 import com.example.ui.theme.fluentCardContainerColor
 import com.example.ui.theme.fluentCardShape
 import com.example.ui.theme.fluentControlShape
+import com.example.ui.theme.fluentHairlineDividerColor
 import com.example.ui.theme.fluentSurfaceBorder
 import com.example.ui.theme.glassBlur
+import kotlin.math.abs
 
 @Composable
 fun DashboardDaySummaryCard(
@@ -511,6 +520,285 @@ private fun SummaryMetricTile(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+        }
+    }
+}
+
+@Composable
+fun DayStockBreakdownCard(
+    daySummary: DayStockSummary,
+    todayKey: CalendarDayKey,
+    useSackUnit: Boolean,
+    sackWeightKg: Int,
+    onItemClick: ((DayStockItemSnapshot) -> Unit)? = null,
+    onOpenCatalog: (() -> Unit)? = null,
+    testTagPrefix: String = "day_stock",
+    modifier: Modifier = Modifier,
+) {
+    val isPast = daySummary.dayKey < todayKey
+    val sortedItems = remember(daySummary.items) {
+        daySummary.items.sortedWith(
+            compareBy<DayStockItemSnapshot> { it.item.isFinishedGood }
+                .thenBy { it.item.name.lowercase() }
+        )
+    }
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    val visibleItems = if (expanded || sortedItems.size <= 5) {
+        sortedItems
+    } else {
+        sortedItems.take(5)
+    }
+    val hasRawItems = sortedItems.any { !it.item.isFinishedGood }
+
+    val cardShape = fluentCardShape(defaultRadius = 22.dp, fluentRadius = 8.dp)
+    Card(
+        shape = cardShape,
+        colors = CardDefaults.cardColors(
+            containerColor = if (isPast) {
+                MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.34f)
+            } else {
+                fluentCardContainerColor(MaterialTheme.colorScheme.surfaceContainerLow)
+            },
+            contentColor = MaterialTheme.colorScheme.onSurface,
+        ),
+        border = if (isPast) {
+            BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.55f))
+        } else {
+            fluentCardBorder()
+        },
+        modifier = modifier
+            .fillMaxWidth()
+            .glassBlur(shape = cardShape)
+            .testTag("${testTagPrefix}_card"),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Text(
+                        text = "Stok Barang • ${formatRelativeDayLabel(daySummary.dayKey, todayKey)}",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = "Posisi akhir ${formatFullIndonesianDate(daySummary.dayKey)}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Spacer(Modifier.width(8.dp))
+                Surface(
+                    shape = fluentControlShape(defaultRadius = 10.dp, fluentRadius = 6.dp),
+                    color = if (isPast) {
+                        MaterialTheme.colorScheme.secondaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.primaryContainer
+                    },
+                ) {
+                    val badgeText = if (hasRawItems) {
+                        "${formatCompactNumber(daySummary.rawTotalSacks)} sak • ${formatKgDecimal(daySummary.rawTotalKg)}"
+                    } else {
+                        "${sortedItems.size} barang"
+                    }
+                    Text(
+                        text = badgeText,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (isPast) {
+                            MaterialTheme.colorScheme.onSecondaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.onPrimaryContainer
+                        },
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                    )
+                }
+            }
+
+            if (sortedItems.isEmpty()) {
+                Text(
+                    text = "Belum ada barang yang tercatat pada ${formatTodayShortDate(daySummary.dayKey)}.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } else {
+                val rowShape = fluentControlShape(defaultRadius = 14.dp, fluentRadius = 6.dp)
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    visibleItems.forEach { snapshot ->
+                        val item = snapshot.item
+                        val deltaKg = roundKgValue(snapshot.dayNetDeltaKg)
+                        val deltaLabel = when {
+                            snapshot.dayMovementCount == 0 -> null
+                            abs(deltaKg) < 1e-6 && snapshot.dayNetDeltaSacks == 0L ->
+                                "${snapshot.dayMovementCount} mutasi"
+                            !item.isFinishedGood && useSackUnit &&
+                                abs(deltaKg) >= sackWeightKg &&
+                                abs(deltaKg % sackWeightKg) < 1e-6 -> {
+                                val sign = if (deltaKg > 0) "+" else "-"
+                                "$sign${abs(deltaKg / sackWeightKg).toLong()} sak"
+                            }
+                            else -> {
+                                val sign = if (deltaKg > 0) "+" else "-"
+                                "$sign${formatKgDecimal(abs(deltaKg))}"
+                            }
+                        }
+                        val deltaColor = when {
+                            deltaKg > 1e-6 -> MaterialTheme.colorScheme.tertiary
+                            deltaKg < -1e-6 -> MaterialTheme.colorScheme.error
+                            else -> MaterialTheme.colorScheme.onSurfaceVariant
+                        }
+
+                        val primaryQtyText = if (item.isFinishedGood) {
+                            formatKgDecimal(daySummary.finishedStockKgExact)
+                        } else {
+                            formatStockDisplay(item.quantity, item.extraKg, useSackUnit)
+                        }
+                        val secondaryQtyText = if (item.isFinishedGood) {
+                            "Bahan jadi • rasio 0,8:1"
+                        } else {
+                            formatTotalWeightKg(item.quantity, sackWeightKg, item.extraKg)
+                        }
+
+                        Surface(
+                            shape = rowShape,
+                            color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.56f),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .fluentSurfaceBorder(rowShape)
+                                .then(
+                                    if (onItemClick != null) {
+                                        Modifier
+                                            .clip(rowShape)
+                                            .clickable { onItemClick(snapshot) }
+                                    } else {
+                                        Modifier
+                                    }
+                                )
+                                .testTag("${testTagPrefix}_item_${item.id}"),
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 52.dp)
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .padding(end = 10.dp),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                                ) {
+                                    Text(
+                                        text = item.name,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Row(
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Text(
+                                            text = if (item.isFinishedGood) {
+                                                "Bahan Jadi"
+                                            } else if (item.sku.isNotBlank()) {
+                                                item.sku
+                                            } else {
+                                                "Bahan Baku"
+                                            },
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                        if (deltaLabel != null) {
+                                            Text(
+                                                text = "• $deltaLabel",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = deltaColor,
+                                                maxLines = 1,
+                                            )
+                                        }
+                                    }
+                                }
+
+                                Column(horizontalAlignment = Alignment.End) {
+                                    Text(
+                                        text = primaryQtyText,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        maxLines = 1,
+                                    )
+                                    Text(
+                                        text = secondaryQtyText,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if (sortedItems.size > 5 || onOpenCatalog != null) {
+                    HorizontalDivider(color = fluentHairlineDividerColor())
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (sortedItems.size > 5) {
+                            TextButton(
+                                onClick = { expanded = !expanded },
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("${testTagPrefix}_toggle_all_button"),
+                            ) {
+                                Text(
+                                    if (expanded) {
+                                        "Ringkas"
+                                    } else {
+                                        "Lihat Semua (${sortedItems.size})"
+                                    }
+                                )
+                            }
+                        } else {
+                            Spacer(Modifier.width(1.dp))
+                        }
+
+                        if (onOpenCatalog != null) {
+                            TextButton(
+                                onClick = onOpenCatalog,
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("${testTagPrefix}_open_catalog_button"),
+                            ) {
+                                Text("Buka Daftar Barang")
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }

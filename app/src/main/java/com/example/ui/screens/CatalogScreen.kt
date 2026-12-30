@@ -71,15 +71,15 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.example.R
+import com.example.data.StockHealthStatus
 import com.example.data.StockItem
 import com.example.data.StockMovement
 import com.example.data.UiState
-import com.example.data.calculateFinishedStockKgExact
-import com.example.data.calculateFinishedStockKgLong
-import com.example.data.calculateRawTotalKg
+import com.example.data.roundKgValue
 import com.example.ui.CatalogFilter
 import com.example.ui.components.ManualRawRemainingStockDialog
 import com.example.ui.components.StockStatusBadge
+import com.example.ui.components.WorkingDateSelectorCard
 import com.example.ui.components.formatCompactNumber
 import com.example.ui.components.formatKgDecimal
 import com.example.ui.components.formatRupiah
@@ -87,6 +87,7 @@ import com.example.ui.components.formatStockDisplay
 import com.example.ui.components.formatStockHeaderTitle
 import com.example.ui.components.formatTotalWeightKg
 import com.google.firebase.Timestamp
+import kotlin.math.abs
 
 @Composable
 fun CatalogScreen(
@@ -113,34 +114,80 @@ fun CatalogScreen(
     ) -> Unit = { _, _, _, _, _ -> },
     onResetRawRemainingStock: (rawItem: StockItem, movement: StockMovement, onComplete: () -> Unit) -> Unit = { _, _, _ -> },
     selectedDayKey: CalendarDayKey = todayCalendarDayKey(),
+    onSelectDayKey: (CalendarDayKey) -> Unit = {},
     onOpenCalendar: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val todayKey = rememberCurrentDayKey()
     val activeDayKey = if (selectedDayKey > todayKey) todayKey else selectedDayKey
     val allItems = (itemsState as? UiState.Success)?.data.orEmpty()
+    val liveItemsById = remember(allItems) { allItems.associateBy { it.id } }
     val allMovements = (movementsState as? UiState.Success)?.data.orEmpty()
     val dayMovements = remember(allMovements, activeDayKey, todayKey) {
         filterMovementsForDay(allMovements, activeDayKey, todayKey = todayKey)
     }
     val allRawItems = allItems.filter { !it.isFinishedGood }
-    val totalRawKg = calculateRawTotalKg(allItems, sackWeightKg)
-    val calculatedFinishedKg = calculateFinishedStockKgExact(totalRawKg)
-    val calculatedFinishedKgLong = calculateFinishedStockKgLong(totalRawKg)
+    val dayStockSummary = remember(allItems, allMovements, activeDayKey, sackWeightKg, todayKey) {
+        calculateStockSnapshotForDay(
+            items = allItems,
+            movements = allMovements,
+            targetDayKey = activeDayKey,
+            sackWeightKg = sackWeightKg,
+            todayKey = todayKey,
+        )
+    }
+    val calculatedFinishedKg = dayStockSummary.finishedStockKgExact
+    val calculatedFinishedKgLong = dayStockSummary.finishedStockKgLong
 
-    val rawFilteredItems = filteredItems.filter { !it.isFinishedGood }
+    val dayFilteredSnapshots = remember(
+        dayStockSummary,
+        filteredItems,
+        searchQuery,
+        catalogFilter,
+        activeDayKey,
+        todayKey,
+    ) {
+        if (activeDayKey >= todayKey) {
+            val snapshotById = dayStockSummary.items.associateBy { it.item.id }
+            filteredItems.map { liveItem ->
+                snapshotById[liveItem.id] ?: DayStockItemSnapshot(item = liveItem)
+            }
+        } else {
+            val trimmed = searchQuery.trim().lowercase()
+            dayStockSummary.items.filter { snap ->
+                val item = snap.item
+                val matchesQuery = trimmed.isEmpty() ||
+                    item.name.lowercase().contains(trimmed) ||
+                    item.sku.lowercase().contains(trimmed)
+                val matchesFilter = when (catalogFilter) {
+                    CatalogFilter.ALL -> true
+                    CatalogFilter.LOW_STOCK ->
+                        item.effectiveStockStatus(calculatedFinishedKgLong) != StockHealthStatus.HEALTHY
+                }
+                matchesQuery && matchesFilter
+            }
+        }
+    }
+
+    val dayFilteredItems = remember(dayFilteredSnapshots) { dayFilteredSnapshots.map { it.item } }
+    val rawFilteredItems = dayFilteredItems.filter { !it.isFinishedGood }
     val totalSacks = rawFilteredItems.sumOf { it.quantity }
-    val totalExtraKg = rawFilteredItems.sumOf { it.extraKg }
+    val totalExtraKg = roundKgValue(rawFilteredItems.sumOf { it.extraKg })
     var showRemainingStockDialog by remember { mutableStateOf(false) }
 
     Column(modifier = modifier.fillMaxSize()) {
         if (itemsState is UiState.Success) {
             CatalogStockHeaderCard(
-                items = if (rawFilteredItems.isNotEmpty()) rawFilteredItems else filteredItems,
+                items = if (rawFilteredItems.isNotEmpty()) rawFilteredItems else dayFilteredItems,
                 totalSacks = totalSacks,
                 totalExtraKg = totalExtraKg,
                 sackWeightKg = sackWeightKg,
                 todayDateText = formatTodayShortDate(activeDayKey),
+                relativeDayPrefix = if (activeDayKey < todayKey) {
+                    "Stok per ${formatRelativeDayLabel(activeDayKey, todayKey)}"
+                } else {
+                    null
+                },
                 onOpenCalendar = onOpenCalendar,
             )
         }
@@ -160,7 +207,7 @@ fun CatalogScreen(
             },
             singleLine = true,
             shape = searchShape,
-            colors = glassTextFieldColors(containerAlpha = 0.54f),
+            colors = glassTextFieldColors(containerAlpha = 0.34f),
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 8.dp)
@@ -316,54 +363,66 @@ fun CatalogScreen(
                 }
             }
             is UiState.Success -> {
-                if (filteredItems.isEmpty()) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(24.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                if (dayFilteredSnapshots.isEmpty()) {
+                    Column(modifier = Modifier.fillMaxSize()) {
+                        Box(modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+                            WorkingDateSelectorCard(
+                                selectedDayKey = activeDayKey,
+                                todayKey = todayKey,
+                                onSelectDayKey = onSelectDayKey,
+                                subtitleText = "${dayMovements.size} mutasi • ${dayFilteredSnapshots.size} barang",
+                                onOpenCalendar = onOpenCalendar,
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxWidth()
+                                .padding(24.dp),
+                            contentAlignment = Alignment.Center,
                         ) {
-                            Image(
-                                painter = painterResource(id = R.drawable.img_empty_stock),
-                                contentDescription = "Daftar barang kosong",
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier
-                                    .size(140.dp)
-                                    .clip(fluentCardShape(defaultRadius = 20.dp, fluentRadius = 8.dp)),
-                            )
-                            Text(
-                                text = if (itemsState.data.isEmpty()) {
-                                    stringResource(R.string.empty_items_title)
-                                } else {
-                                    "Barang Tidak Ditemukan"
-                                },
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onBackground,
-                                textAlign = TextAlign.Center,
-                            )
-                            Text(
-                                text = if (itemsState.data.isEmpty()) {
-                                    stringResource(R.string.empty_items_desc)
-                                } else {
-                                    "Ubah kata kunci pencarian atau filter stok."
-                                },
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                textAlign = TextAlign.Center,
-                            )
-                            if (itemsState.data.isEmpty()) {
-                                Button(
-                                    onClick = onAddNewItem,
-                                    shape = fluentControlShape(defaultRadius = 14.dp, fluentRadius = 6.dp),
-                                    modifier = Modifier.height(48.dp),
-                                ) {
-                                    Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                                    Spacer(Modifier.width(8.dp))
-                                    Text(stringResource(R.string.add_item))
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                Image(
+                                    painter = painterResource(id = R.drawable.img_empty_stock),
+                                    contentDescription = "Daftar barang kosong",
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier
+                                        .size(140.dp)
+                                        .clip(fluentCardShape(defaultRadius = 20.dp, fluentRadius = 8.dp)),
+                                )
+                                Text(
+                                    text = if (itemsState.data.isEmpty()) {
+                                        stringResource(R.string.empty_items_title)
+                                    } else {
+                                        "Barang Tidak Ditemukan"
+                                    },
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.onBackground,
+                                    textAlign = TextAlign.Center,
+                                )
+                                Text(
+                                    text = if (itemsState.data.isEmpty()) {
+                                        stringResource(R.string.empty_items_desc)
+                                    } else {
+                                        "Ubah kata kunci pencarian, filter stok, atau tanggal."
+                                    },
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    textAlign = TextAlign.Center,
+                                )
+                                if (itemsState.data.isEmpty()) {
+                                    Button(
+                                        onClick = onAddNewItem,
+                                        shape = fluentControlShape(defaultRadius = 14.dp, fluentRadius = 6.dp),
+                                        modifier = Modifier.height(48.dp),
+                                    ) {
+                                        Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                                        Spacer(Modifier.width(8.dp))
+                                        Text(stringResource(R.string.add_item))
+                                    }
                                 }
                             }
                         }
@@ -379,16 +438,28 @@ fun CatalogScreen(
                         ),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        items(filteredItems, key = { it.id }) { item ->
+                        item(key = "catalog_date_selector") {
+                            WorkingDateSelectorCard(
+                                selectedDayKey = activeDayKey,
+                                todayKey = todayKey,
+                                onSelectDayKey = onSelectDayKey,
+                                subtitleText = "${dayMovements.size} mutasi • ${dayFilteredSnapshots.size} barang",
+                                onOpenCalendar = onOpenCalendar,
+                            )
+                        }
+                        items(dayFilteredSnapshots, key = { it.item.id }) { snapshot ->
+                            val liveItem = liveItemsById[snapshot.item.id] ?: snapshot.item
                             StockItemCard(
-                                item = item,
+                                item = snapshot.item,
+                                daySnapshot = snapshot,
+                                liveQuantity = liveItem.quantity,
                                 useSackUnit = useSackUnit,
                                 sackWeightKg = sackWeightKg,
                                 calculatedFinishedKg = calculatedFinishedKg,
                                 calculatedFinishedKgLong = calculatedFinishedKgLong,
-                                onDecrement = { onQuickDelta(item, -1L) },
-                                onIncrement = { onQuickDelta(item, 1L) },
-                                onClick = { onOpenItemDetail(item) },
+                                onDecrement = { onQuickDelta(liveItem, -1L) },
+                                onIncrement = { onQuickDelta(liveItem, 1L) },
+                                onClick = { onOpenItemDetail(liveItem) },
                             )
                         }
                     }
@@ -424,6 +495,7 @@ private fun CatalogStockHeaderCard(
     totalExtraKg: Double,
     sackWeightKg: Int,
     todayDateText: String,
+    relativeDayPrefix: String? = null,
     onOpenCalendar: () -> Unit,
 ) {
     val sakText = formatStockDisplay(totalSacks, totalExtraKg, useSackUnit = true)
@@ -479,8 +551,13 @@ private fun CatalogStockHeaderCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                val metaText = if (relativeDayPrefix != null) {
+                    "$relativeDayPrefix • ${items.size} jenis • 1 sak = $sackWeightKg kg"
+                } else {
+                    "${items.size} jenis • 1 sak = $sackWeightKg kg"
+                }
                 Text(
-                    text = "${items.size} jenis • 1 sak = $sackWeightKg kg",
+                    text = metaText,
                     style = MaterialTheme.typography.labelMedium,
                     color = Color.White.copy(alpha = 0.90f),
                     maxLines = 1,
@@ -587,6 +664,8 @@ private fun CatalogStockHeaderCard(
 @Composable
 private fun StockItemCard(
     item: StockItem,
+    daySnapshot: DayStockItemSnapshot,
+    liveQuantity: Long,
     useSackUnit: Boolean,
     sackWeightKg: Int,
     calculatedFinishedKg: Double,
@@ -597,6 +676,14 @@ private fun StockItemCard(
 ) {
     val effectiveStatus = item.effectiveStockStatus(calculatedFinishedKgLong)
     val itemCardShape = fluentCardShape(defaultRadius = 20.dp, fluentRadius = 8.dp)
+    val deltaKg = roundKgValue(daySnapshot.dayNetDeltaKg)
+    val dayDeltaText = when {
+        daySnapshot.dayMovementCount == 0 -> null
+        abs(deltaKg) < 1e-6 -> "${daySnapshot.dayMovementCount} mutasi"
+        deltaKg > 0 -> "+${formatKgDecimal(deltaKg)}"
+        else -> "-${formatKgDecimal(abs(deltaKg))}"
+    }
+
     Card(
         shape = itemCardShape,
         colors = CardDefaults.cardColors(
@@ -674,7 +761,12 @@ private fun StockItemCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
                     Text(
                         text = formatRupiah(item.price),
                         style = MaterialTheme.typography.titleSmall,
@@ -691,6 +783,18 @@ private fun StockItemCard(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    if (dayDeltaText != null) {
+                        Text(
+                            text = "Mutasi tanggal ini: $dayDeltaText",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = when {
+                                deltaKg > 1e-6 -> MaterialTheme.colorScheme.tertiary
+                                deltaKg < -1e-6 -> MaterialTheme.colorScheme.error
+                                else -> MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                        )
+                    }
                 }
 
                 if (item.isFinishedGood) {
@@ -718,7 +822,7 @@ private fun StockItemCard(
                         ) {
                             IconButton(
                                 onClick = onDecrement,
-                                enabled = item.quantity > 0L,
+                                enabled = liveQuantity > 0L,
                             ) {
                                 Icon(
                                     imageVector = Icons.Filled.Remove,

@@ -83,7 +83,6 @@ class MainActivity : ComponentActivity() {
                 },
                 manualPrimaryColorArgb = settings.manualPrimaryColorArgb,
                 dynamicColor = settings.dynamicColor,
-                fluentDesign = settings.isFluentDesignActive,
             ) {
                 AppNavigation(
                     settings = settings,
@@ -167,7 +166,6 @@ fun AppNavigation(
                     onClearCustomBackgroundImage = settingsStore::clearCustomBackgroundImage,
                     onSetManualPrimaryColor = settingsStore::setManualPrimaryColor,
                     onSetDynamicColor = settingsStore::setDynamicColor,
-                    onSetFluentDesign = settingsStore::setFluentDesign,
                     onSetDefaultMinStock = settingsStore::setDefaultMinStock,
                     onSetShowLowStockAlerts = settingsStore::setShowLowStockAlerts,
                     onSetConfirmBeforeDelete = settingsStore::setConfirmBeforeDelete,
@@ -214,7 +212,6 @@ fun AppNavigation(
                     onClearCustomBackgroundImage = settingsStore::clearCustomBackgroundImage,
                     onSetManualPrimaryColor = settingsStore::setManualPrimaryColor,
                     onSetDynamicColor = settingsStore::setDynamicColor,
-                    onSetFluentDesign = settingsStore::setFluentDesign,
                     onSetDefaultMinStock = settingsStore::setDefaultMinStock,
                     onSetShowLowStockAlerts = settingsStore::setShowLowStockAlerts,
                     onSetConfirmBeforeDelete = settingsStore::setConfirmBeforeDelete,

@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.AppSettings
+import com.example.data.GradientPreset
+import com.example.data.ImageBackgroundPreset
 import com.example.data.LocalExpenseEntity
 import com.example.data.LocalOfflineRepository
 import com.example.data.LocalSaleEntity
@@ -26,6 +28,7 @@ import com.example.ui.theme.DarkForestPrimary
 import com.example.ui.theme.DarkOnForestPrimary
 import com.example.ui.theme.ForestPrimary
 import com.example.ui.theme.OnForestPrimary
+import com.example.ui.theme.imageDrawableFor
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -52,30 +55,18 @@ class ExampleRobolectricTest {
   }
 
   @Test
-  fun `SettingsStore persists Fluent Design toggle independently per theme mode`() {
+  fun `SettingsStore persists selected theme mode across reloads`() {
     val context = ApplicationProvider.getApplicationContext<Context>()
     val store = SettingsStore(context)
 
     store.setThemeMode(ThemeMode.LIGHT)
-    store.setFluentDesign(ThemeMode.LIGHT, true)
-    store.setFluentDesign(ThemeMode.GRADIENT, true)
-    store.setFluentDesign(ThemeMode.DARK, false)
-    store.setFluentDesign(ThemeMode.IMAGE, false)
-
-    assertTrue(store.settings.value.isFluentDesignActive)
-
-    store.setThemeMode(ThemeMode.DARK)
-    assertFalse(store.settings.value.isFluentDesignActive)
+    assertEquals(ThemeMode.LIGHT, store.settings.value.themeMode)
 
     store.setThemeMode(ThemeMode.GRADIENT)
-    assertTrue(store.settings.value.isFluentDesignActive)
+    assertEquals(ThemeMode.GRADIENT, store.settings.value.themeMode)
 
     val reloadedStore = SettingsStore(context)
-    assertTrue(reloadedStore.settings.value.isFluentEnabledFor(ThemeMode.LIGHT))
-    assertFalse(reloadedStore.settings.value.isFluentEnabledFor(ThemeMode.DARK))
-    assertTrue(reloadedStore.settings.value.isFluentEnabledFor(ThemeMode.GRADIENT))
-    assertFalse(reloadedStore.settings.value.isFluentEnabledFor(ThemeMode.IMAGE))
-    assertTrue(reloadedStore.settings.value.isFluentDesignActive)
+    assertEquals(ThemeMode.GRADIENT, reloadedStore.settings.value.themeMode)
   }
 
   @Test
@@ -599,5 +590,28 @@ class ExampleRobolectricTest {
     assertEquals(1f, DarkOnForestPrimary.green, 1e-4f)
     assertEquals(1f, DarkOnForestPrimary.blue, 1e-4f)
     assertEquals(1f, OnForestPrimary.red, 1e-4f)
+  }
+
+  @Test
+  fun `all five built-in image presets resolve to distinct drawables and persist`() {
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    val store = SettingsStore(context)
+
+    val presets = ImageBackgroundPreset.entries
+    assertEquals(5, presets.size)
+
+    val drawables = presets.map { imageDrawableFor(it) }
+    assertEquals(5, drawables.distinct().size)
+    drawables.forEach { resId ->
+      assertNotNull(context.resources.getDrawable(resId, context.theme))
+    }
+
+    store.setImagePreset(ImageBackgroundPreset.GLASS_BLOCKS)
+    assertEquals(ThemeMode.IMAGE, store.settings.value.themeMode)
+    assertEquals(ImageBackgroundPreset.GLASS_BLOCKS, store.settings.value.imagePreset)
+
+    val reloaded = SettingsStore(context)
+    assertEquals(ThemeMode.IMAGE, reloaded.settings.value.themeMode)
+    assertEquals(ImageBackgroundPreset.GLASS_BLOCKS, reloaded.settings.value.imagePreset)
   }
 }

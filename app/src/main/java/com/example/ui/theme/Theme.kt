@@ -3,6 +3,7 @@ package com.example.ui.theme
 import android.os.Build
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -54,8 +55,10 @@ import com.example.data.GradientPreset
 import com.example.data.ImageBackgroundPreset
 import com.example.data.ThemeMode
 import dev.chrisbanes.haze.HazeInput
+import dev.chrisbanes.haze.HazeSourceSelection
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.blur.HazeBlurStyle
+import dev.chrisbanes.haze.blur.HazeColorEffect
 import dev.chrisbanes.haze.blur.hazeBlur
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
@@ -127,13 +130,6 @@ val StokKuShapes = Shapes(
     large = RoundedCornerShape(24.dp),
 )
 
-val FluentShapes = Shapes(
-    small = RoundedCornerShape(6.dp),
-    medium = RoundedCornerShape(8.dp),
-    large = RoundedCornerShape(12.dp),
-)
-
-val LocalFluentDesignEnabled = staticCompositionLocalOf { false }
 val LocalHazeState = staticCompositionLocalOf<HazeState?> { null }
 val LocalInsideOverlayWindow = staticCompositionLocalOf { false }
 
@@ -142,25 +138,14 @@ fun glassBorder(selected: Boolean = false): BorderStroke {
     val isLight = MaterialTheme.colorScheme.background.luminance() > 0.5f
     val borderColor = when {
         selected -> MaterialTheme.colorScheme.primary
-        isLight -> Color.White.copy(alpha = 0.72f)
-        else -> Color.White.copy(alpha = 0.22f)
+        isLight -> Color.White.copy(alpha = 0.80f)
+        else -> Color.White.copy(alpha = 0.28f)
     }
     return BorderStroke(width = if (selected) 1.5.dp else 1.dp, color = borderColor)
 }
 
 @Composable
-fun fluentCardBorder(selected: Boolean = false): BorderStroke {
-    if (LocalFluentDesignEnabled.current) {
-        val isLight = MaterialTheme.colorScheme.background.luminance() > 0.5f
-        val borderColor = when {
-            selected -> MaterialTheme.colorScheme.primary
-            isLight -> Color.Black.copy(alpha = 0.14f)
-            else -> Color.White.copy(alpha = 0.22f)
-        }
-        return BorderStroke(width = if (selected) 1.5.dp else 1.dp, color = borderColor)
-    }
-    return glassBorder(selected = selected)
-}
+fun fluentCardBorder(selected: Boolean = false): BorderStroke = glassBorder(selected = selected)
 
 @Composable
 fun fluentDialogBorder(): BorderStroke {
@@ -188,38 +173,30 @@ fun fluentSheetBorder(): BorderStroke {
 fun fluentCornerShape(
     defaultRadius: Dp,
     fluentRadius: Dp = 8.dp,
-): RoundedCornerShape {
-    val isFluent = LocalFluentDesignEnabled.current
-    return RoundedCornerShape(if (isFluent) fluentRadius else defaultRadius)
-}
+): RoundedCornerShape = RoundedCornerShape(defaultRadius)
 
 @Composable
 fun fluentCardShape(
     defaultRadius: Dp = 18.dp,
     fluentRadius: Dp = 8.dp,
-): RoundedCornerShape = fluentCornerShape(defaultRadius = defaultRadius, fluentRadius = fluentRadius)
+): RoundedCornerShape = RoundedCornerShape(defaultRadius)
 
 @Composable
 fun fluentControlShape(
     defaultRadius: Dp = 12.dp,
     fluentRadius: Dp = 6.dp,
-): RoundedCornerShape = fluentCornerShape(defaultRadius = defaultRadius, fluentRadius = fluentRadius)
+): RoundedCornerShape = RoundedCornerShape(defaultRadius)
 
 @Composable
-fun fluentDialogShape(defaultRadius: Dp = 24.dp): Shape =
-    fluentCornerShape(defaultRadius = defaultRadius, fluentRadius = 10.dp)
+fun fluentDialogShape(defaultRadius: Dp = 24.dp): Shape = RoundedCornerShape(defaultRadius)
 
 @Composable
-fun fluentSheetShape(defaultTopRadius: Dp = 24.dp): Shape {
-    val isFluent = LocalFluentDesignEnabled.current
-    val radius = if (isFluent) 12.dp else defaultTopRadius
-    return RoundedCornerShape(topStart = radius, topEnd = radius)
-}
+fun fluentSheetShape(defaultTopRadius: Dp = 24.dp): Shape =
+    RoundedCornerShape(topStart = defaultTopRadius, topEnd = defaultTopRadius)
 
 @Composable
 fun fluentCardContainerColor(baseColor: Color): Color {
-    val targetAlpha = if (LocalFluentDesignEnabled.current) 0.58f else 0.66f
-    return baseColor.copy(alpha = (baseColor.alpha * 0.92f).coerceIn(0.42f, targetAlpha))
+    return baseColor.copy(alpha = (baseColor.alpha * 0.74f).coerceIn(0.28f, 0.44f))
 }
 
 @Composable
@@ -239,20 +216,32 @@ fun fluentDialogElevation(defaultElevation: Dp = 6.dp): Dp = 0.dp
 @Composable
 fun Modifier.glassBlur(
     shape: Shape = fluentCardShape(),
-    blurRadius: Dp = 22.dp,
+    blurRadius: Dp = 24.dp,
     tintColor: Color? = null,
     border: BorderStroke? = null,
 ): Modifier {
     val hazeState = if (LocalInsideOverlayWindow.current) null else LocalHazeState.current
+    val backdropBg = MaterialTheme.colorScheme.background
+    val isLight = backdropBg.luminance() > 0.5f
+    val fallbackTint = tintColor ?: MaterialTheme.colorScheme.surfaceContainerLow.copy(
+        alpha = if (isLight) 0.54f else 0.48f,
+    )
     val clipped = this.clip(shape)
     val blurred = if (hazeState != null) {
-        val style = remember(blurRadius) {
+        val style = remember(blurRadius, backdropBg, fallbackTint) {
             HazeBlurStyle {
+                blurEnabled(true)
                 blurRadius(blurRadius)
+                noiseFactor(0.08f)
+                backgroundColor(backdropBg)
+                fallbackColorEffect(HazeColorEffect.tint(fallbackTint))
             }
         }
         clipped.hazeBlur(
-            input = HazeInput.Sources(hazeState),
+            input = HazeInput.Sources(
+                state = hazeState,
+                selection = HazeSourceSelection.All,
+            ),
             style = style,
         )
     } else {
@@ -275,7 +264,7 @@ fun Modifier.glassBox(
     shape: Shape = fluentControlShape(),
     tintColor: Color = MaterialTheme.colorScheme.surfaceContainerLow,
     border: BorderStroke? = glassBorder(),
-    blurRadius: Dp = 20.dp,
+    blurRadius: Dp = 22.dp,
 ): Modifier = this.glassBlur(
     shape = shape,
     blurRadius = blurRadius,
@@ -285,15 +274,15 @@ fun Modifier.glassBox(
 
 @Composable
 fun glassTextFieldColors(
-    containerAlpha: Float = 0.56f,
+    containerAlpha: Float = 0.34f,
 ): TextFieldColors {
-    val focusedContainer = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = (containerAlpha + 0.10f).coerceAtMost(0.84f))
+    val focusedContainer = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = (containerAlpha + 0.12f).coerceAtMost(0.64f))
     val unfocusedContainer = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = containerAlpha)
     return OutlinedTextFieldDefaults.colors(
         focusedContainerColor = focusedContainer,
         unfocusedContainerColor = unfocusedContainer,
         disabledContainerColor = unfocusedContainer.copy(alpha = containerAlpha * 0.7f),
-        errorContainerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.45f),
+        errorContainerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.42f),
         focusedTextColor = MaterialTheme.colorScheme.onSurface,
         unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
         focusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -381,11 +370,10 @@ fun fluentHairlineDividerColor(): Color {
 fun StokKuTheme(
     themeMode: ThemeMode = ThemeMode.DARK,
     gradientPreset: GradientPreset = GradientPreset.EMERALD_PINE,
-    imagePreset: ImageBackgroundPreset = ImageBackgroundPreset.PINE_GOLD,
+    imagePreset: ImageBackgroundPreset = ImageBackgroundPreset.OCEAN_AMBER,
     customBackgroundSeedColor: Int? = null,
     manualPrimaryColorArgb: Int? = null,
     dynamicColor: Boolean = false,
-    fluentDesign: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
@@ -405,11 +393,11 @@ fun StokKuTheme(
                 LightColorScheme
             }
             base.copy(
-                outlineVariant = Color.Black.copy(alpha = if (fluentDesign) 0.14f else 0.12f),
-                surfaceContainerLow = Color.White.copy(alpha = if (fluentDesign) 0.56f else 0.64f),
-                surfaceContainer = base.surfaceContainer.copy(alpha = if (fluentDesign) 0.64f else 0.72f),
-                surfaceContainerHigh = base.surfaceContainerHigh.copy(alpha = 0.80f),
-                surfaceVariant = base.surfaceVariant.copy(alpha = 0.68f),
+                outlineVariant = Color.Black.copy(alpha = 0.12f),
+                surfaceContainerLow = Color.White.copy(alpha = 0.48f),
+                surfaceContainer = base.surfaceContainer.copy(alpha = 0.56f),
+                surfaceContainerHigh = base.surfaceContainerHigh.copy(alpha = 0.66f),
+                surfaceVariant = base.surfaceVariant.copy(alpha = 0.52f),
             )
         }
 
@@ -426,11 +414,11 @@ fun StokKuTheme(
                 DarkColorScheme
             }
             base.copy(
-                outlineVariant = Color.White.copy(alpha = if (fluentDesign) 0.20f else 0.16f),
-                surfaceContainerLow = base.surfaceContainerLow.copy(alpha = if (fluentDesign) 0.54f else 0.64f),
-                surfaceContainer = base.surfaceContainer.copy(alpha = if (fluentDesign) 0.62f else 0.72f),
-                surfaceContainerHigh = base.surfaceContainerHigh.copy(alpha = 0.80f),
-                surfaceVariant = base.surfaceVariant.copy(alpha = 0.68f),
+                outlineVariant = Color.White.copy(alpha = 0.18f),
+                surfaceContainerLow = base.surfaceContainerLow.copy(alpha = 0.46f),
+                surfaceContainer = base.surfaceContainer.copy(alpha = 0.54f),
+                surfaceContainerHigh = base.surfaceContainerHigh.copy(alpha = 0.64f),
+                surfaceVariant = base.surfaceVariant.copy(alpha = 0.50f),
             )
         }
 
@@ -445,12 +433,12 @@ fun StokKuTheme(
                 surface = Color(0xFF13221B),
                 onSurface = Color(0xFFFFFFFF),
                 onSurfaceVariant = Color(0xFFEAECE4),
-                surfaceContainerLow = Color(0xFF121F18).copy(alpha = if (fluentDesign) 0.52f else 0.60f),
-                surfaceContainer = Color(0xFF192921).copy(alpha = if (fluentDesign) 0.60f else 0.68f),
-                surfaceContainerHigh = Color(0xFF22352B).copy(alpha = 0.78f),
-                surfaceVariant = Color(0xFF192921).copy(alpha = 0.66f),
+                surfaceContainerLow = Color(0xFF121F18).copy(alpha = 0.42f),
+                surfaceContainer = Color(0xFF192921).copy(alpha = 0.50f),
+                surfaceContainerHigh = Color(0xFF22352B).copy(alpha = 0.60f),
+                surfaceVariant = Color(0xFF192921).copy(alpha = 0.48f),
                 outline = Color(0xFFA6ABA0),
-                outlineVariant = Color.White.copy(alpha = if (fluentDesign) 0.24f else 0.18f),
+                outlineVariant = Color.White.copy(alpha = 0.20f),
             )
 
             GradientPreset.OCEAN_INDIGO -> DarkColorScheme.copy(
@@ -471,12 +459,12 @@ fun StokKuTheme(
                 surface = Color(0xFF111D2D),
                 onSurface = Color(0xFFFFFFFF),
                 onSurfaceVariant = Color(0xFFE0EBF6),
-                surfaceContainerLow = Color(0xFF101B2A).copy(alpha = if (fluentDesign) 0.52f else 0.60f),
-                surfaceContainer = Color(0xFF162436).copy(alpha = if (fluentDesign) 0.60f else 0.68f),
-                surfaceContainerHigh = Color(0xFF1E2F45).copy(alpha = 0.78f),
-                surfaceVariant = Color(0xFF162436).copy(alpha = 0.66f),
+                surfaceContainerLow = Color(0xFF101B2A).copy(alpha = 0.42f),
+                surfaceContainer = Color(0xFF162436).copy(alpha = 0.50f),
+                surfaceContainerHigh = Color(0xFF1E2F45).copy(alpha = 0.60f),
+                surfaceVariant = Color(0xFF162436).copy(alpha = 0.48f),
                 outline = Color(0xFF99ACC2),
-                outlineVariant = Color.White.copy(alpha = if (fluentDesign) 0.24f else 0.18f),
+                outlineVariant = Color.White.copy(alpha = 0.20f),
             )
 
             GradientPreset.WARM_SUNSET -> DarkColorScheme.copy(
@@ -497,116 +485,147 @@ fun StokKuTheme(
                 surface = Color(0xFF23161B),
                 onSurface = Color(0xFFFFFFFF),
                 onSurfaceVariant = Color(0xFFF3E4E0),
-                surfaceContainerLow = Color(0xFF22161A).copy(alpha = if (fluentDesign) 0.52f else 0.60f),
-                surfaceContainer = Color(0xFF2C1D22).copy(alpha = if (fluentDesign) 0.60f else 0.68f),
-                surfaceContainerHigh = Color(0xFF36242A).copy(alpha = 0.78f),
-                surfaceVariant = Color(0xFF2C1D22).copy(alpha = 0.66f),
+                surfaceContainerLow = Color(0xFF22161A).copy(alpha = 0.42f),
+                surfaceContainer = Color(0xFF2C1D22).copy(alpha = 0.50f),
+                surfaceContainerHigh = Color(0xFF36242A).copy(alpha = 0.60f),
+                surfaceVariant = Color(0xFF2C1D22).copy(alpha = 0.48f),
                 outline = Color(0xFFBBA4A1),
-                outlineVariant = Color.White.copy(alpha = if (fluentDesign) 0.24f else 0.18f),
+                outlineVariant = Color.White.copy(alpha = 0.20f),
             )
         }
 
         ThemeMode.IMAGE -> if (customBackgroundSeedColor != null) {
-            customImageColorScheme(
-                seedArgb = customBackgroundSeedColor,
-                fluentDesign = fluentDesign,
-            )
+            customImageColorScheme(seedArgb = customBackgroundSeedColor)
         } else {
             when (imagePreset) {
-                ImageBackgroundPreset.PINE_GOLD -> DarkColorScheme.copy(
+                ImageBackgroundPreset.OCEAN_AMBER -> DarkColorScheme.copy(
                     primary = DarkForestPrimary,
                     onPrimary = DarkOnForestPrimary,
                     primaryContainer = DarkForestContainer,
                     onPrimaryContainer = DarkOnForestContainer,
-                    background = Color(0xFF0C1F16),
+                    secondary = Color(0xFFF5AD5C),
+                    onSecondary = Color(0xFF3A1D00),
+                    secondaryContainer = Color(0xFF4A2E14),
+                    onSecondaryContainer = Color(0xFFFFDFC0),
+                    tertiary = Color(0xFF6DD6EE),
+                    onTertiary = Color(0xFF002A36),
+                    tertiaryContainer = Color(0xFF153D4D),
+                    onTertiaryContainer = Color(0xFFCFF4FF),
+                    background = Color(0xFF091423),
                     onBackground = Color(0xFFFFFFFF),
-                    surface = Color(0xFF141E19),
+                    surface = Color(0xFF101C2E),
                     onSurface = Color(0xFFFFFFFF),
-                    onSurfaceVariant = Color(0xFFECECE4),
-                    surfaceContainerLow = Color(0xFF131D18).copy(alpha = if (fluentDesign) 0.50f else 0.58f),
-                    surfaceContainer = Color(0xFF1A251F).copy(alpha = if (fluentDesign) 0.58f else 0.66f),
-                    surfaceContainerHigh = Color(0xFF243129).copy(alpha = 0.78f),
-                    surfaceVariant = Color(0xFF1A251F).copy(alpha = 0.66f),
-                    outline = Color(0xFFA9AFA3),
-                    outlineVariant = Color.White.copy(alpha = if (fluentDesign) 0.24f else 0.20f),
+                    onSurfaceVariant = Color(0xFFE2EBF4),
+                    surfaceContainerLow = Color(0xFF0F1B2C).copy(alpha = 0.38f),
+                    surfaceContainer = Color(0xFF16253A).copy(alpha = 0.46f),
+                    surfaceContainerHigh = Color(0xFF1F324D).copy(alpha = 0.56f),
+                    surfaceVariant = Color(0xFF16253A).copy(alpha = 0.46f),
+                    outline = Color(0xFF94A7BE),
+                    outlineVariant = Color.White.copy(alpha = 0.22f),
                 )
 
-                ImageBackgroundPreset.MIDNIGHT_SAPPHIRE -> DarkColorScheme.copy(
-                    primary = Color(0xFF9EC5FF),
-                    onPrimary = Color(0xFF06234A),
-                    primaryContainer = Color(0xFF253754),
-                    onPrimaryContainer = Color(0xFFDCEAFF),
-                    secondary = Color(0xFFF0CA89),
-                    onSecondary = Color(0xFF281903),
-                    secondaryContainer = Color(0xFF3E3422),
-                    onSecondaryContainer = Color(0xFFFCE6C2),
-                    tertiary = Color(0xFFB8C9DF),
+                ImageBackgroundPreset.DEEP_OCEAN -> DarkColorScheme.copy(
+                    primary = Color(0xFF73C2FF),
+                    onPrimary = Color(0xFF03233A),
+                    primaryContainer = Color(0xFF143C5E),
+                    onPrimaryContainer = Color(0xFFD6EEFF),
+                    secondary = Color(0xFF9AD8FF),
+                    onSecondary = Color(0xFF04263B),
+                    secondaryContainer = Color(0xFF1C3A52),
+                    onSecondaryContainer = Color(0xFFDCF2FF),
+                    tertiary = Color(0xFFB3C7DF),
                     onTertiary = Color(0xFF182536),
-                    tertiaryContainer = Color(0xFF2B394E),
-                    onTertiaryContainer = Color(0xFFE4ECF8),
-                    background = Color(0xFF0B1320),
+                    tertiaryContainer = Color(0xFF23364B),
+                    onTertiaryContainer = Color(0xFFE2ECF8),
+                    background = Color(0xFF07131F),
                     onBackground = Color(0xFFFFFFFF),
-                    surface = Color(0xFF121C2B),
+                    surface = Color(0xFF0E1D2D),
                     onSurface = Color(0xFFFFFFFF),
-                    onSurfaceVariant = Color(0xFFE3EAF4),
-                    surfaceContainerLow = Color(0xFF101A29).copy(alpha = if (fluentDesign) 0.50f else 0.58f),
-                    surfaceContainer = Color(0xFF172336).copy(alpha = if (fluentDesign) 0.58f else 0.66f),
-                    surfaceContainerHigh = Color(0xFF202F47).copy(alpha = 0.78f),
-                    surfaceVariant = Color(0xFF172336).copy(alpha = 0.66f),
-                    outline = Color(0xFF9AA8BC),
-                    outlineVariant = Color.White.copy(alpha = if (fluentDesign) 0.24f else 0.20f),
+                    onSurfaceVariant = Color(0xFFE0ECF6),
+                    surfaceContainerLow = Color(0xFF0C1A29).copy(alpha = 0.38f),
+                    surfaceContainer = Color(0xFF122438).copy(alpha = 0.46f),
+                    surfaceContainerHigh = Color(0xFF1A314A).copy(alpha = 0.56f),
+                    surfaceVariant = Color(0xFF122438).copy(alpha = 0.46f),
+                    outline = Color(0xFF8FA7BE),
+                    outlineVariant = Color.White.copy(alpha = 0.22f),
                 )
 
-                ImageBackgroundPreset.WARM_TERRACOTTA -> DarkColorScheme.copy(
-                    primary = Color(0xFFFFA97A),
-                    onPrimary = Color(0xFF3E1402),
-                    primaryContainer = Color(0xFF6B321B),
-                    onPrimaryContainer = Color(0xFFFFDFCE),
-                    secondary = Color(0xFFF4C58D),
-                    onSecondary = Color(0xFF2E1803),
-                    secondaryContainer = Color(0xFF56321F),
-                    onSecondaryContainer = Color(0xFFFFE5C9),
-                    tertiary = Color(0xFFE2C8A4),
-                    onTertiary = Color(0xFF2B1F0F),
-                    tertiaryContainer = Color(0xFF422C22),
-                    onTertiaryContainer = Color(0xFFF6E6D4),
-                    background = Color(0xFF190F0C),
+                ImageBackgroundPreset.SILK_BLOOM -> DarkColorScheme.copy(
+                    primary = Color(0xFFFFB87A),
+                    onPrimary = Color(0xFF3E1A00),
+                    primaryContainer = Color(0xFF5D2D19),
+                    onPrimaryContainer = Color(0xFFFFE1CA),
+                    secondary = Color(0xFF8FBFFF),
+                    onSecondary = Color(0xFF092544),
+                    secondaryContainer = Color(0xFF1D3856),
+                    onSecondaryContainer = Color(0xFFDCEBFF),
+                    tertiary = Color(0xFFF4929A),
+                    onTertiary = Color(0xFF420D16),
+                    tertiaryContainer = Color(0xFF591F29),
+                    onTertiaryContainer = Color(0xFFFFDADE),
+                    background = Color(0xFF11161F),
                     onBackground = Color(0xFFFFFFFF),
-                    surface = Color(0xFF221612),
+                    surface = Color(0xFF191F2B),
                     onSurface = Color(0xFFFFFFFF),
-                    onSurfaceVariant = Color(0xFFF3E6E0),
-                    surfaceContainerLow = Color(0xFF201511).copy(alpha = if (fluentDesign) 0.50f else 0.58f),
-                    surfaceContainer = Color(0xFF2A1C17).copy(alpha = if (fluentDesign) 0.58f else 0.66f),
-                    surfaceContainerHigh = Color(0xFF36241E).copy(alpha = 0.78f),
-                    surfaceVariant = Color(0xFF2A1C17).copy(alpha = 0.66f),
-                    outline = Color(0xFFBBA59C),
-                    outlineVariant = Color.White.copy(alpha = if (fluentDesign) 0.24f else 0.20f),
+                    onSurfaceVariant = Color(0xFFECE6E6),
+                    surfaceContainerLow = Color(0xFF171D28).copy(alpha = 0.38f),
+                    surfaceContainer = Color(0xFF212836).copy(alpha = 0.46f),
+                    surfaceContainerHigh = Color(0xFF2C3445).copy(alpha = 0.56f),
+                    surfaceVariant = Color(0xFF212836).copy(alpha = 0.46f),
+                    outline = Color(0xFFA7ACB8),
+                    outlineVariant = Color.White.copy(alpha = 0.22f),
                 )
 
-                ImageBackgroundPreset.OBSIDIAN_BRONZE -> DarkColorScheme.copy(
-                    primary = Color(0xFFD6D8DE),
-                    onPrimary = Color(0xFF17191C),
-                    primaryContainer = Color(0xFF363A40),
-                    onPrimaryContainer = Color(0xFFF0F1F4),
-                    secondary = Color(0xFFD5BFA3),
-                    onSecondary = Color(0xFF2C2011),
-                    secondaryContainer = Color(0xFF473A2C),
-                    onSecondaryContainer = Color(0xFFF2E4D2),
-                    tertiary = Color(0xFFAAB4C0),
-                    onTertiary = Color(0xFF192028),
-                    tertiaryContainer = Color(0xFF2E343B),
-                    onTertiaryContainer = Color(0xFFE6E9ED),
-                    background = Color(0xFF101214),
+                ImageBackgroundPreset.PRISM_WAVE -> DarkColorScheme.copy(
+                    primary = Color(0xFF6CE0FF),
+                    onPrimary = Color(0xFF002838),
+                    primaryContainer = Color(0xFF13455C),
+                    onPrimaryContainer = Color(0xFFD2F5FF),
+                    secondary = Color(0xFFFFD166),
+                    onSecondary = Color(0xFF382300),
+                    secondaryContainer = Color(0xFF4E3911),
+                    onSecondaryContainer = Color(0xFFFFECC2),
+                    tertiary = Color(0xFFFF9885),
+                    onTertiary = Color(0xFF41120A),
+                    tertiaryContainer = Color(0xFF5C241B),
+                    onTertiaryContainer = Color(0xFFFFDFD9),
+                    background = Color(0xFF0D1426),
                     onBackground = Color(0xFFFFFFFF),
-                    surface = Color(0xFF171A1D),
+                    surface = Color(0xFF141D33),
                     onSurface = Color(0xFFFFFFFF),
-                    onSurfaceVariant = Color(0xFFE4E6E8),
-                    surfaceContainerLow = Color(0xFF16191C).copy(alpha = if (fluentDesign) 0.50f else 0.58f),
-                    surfaceContainer = Color(0xFF1E2226).copy(alpha = if (fluentDesign) 0.58f else 0.66f),
-                    surfaceContainerHigh = Color(0xFF282D32).copy(alpha = 0.78f),
-                    surfaceVariant = Color(0xFF1E2226).copy(alpha = 0.66f),
-                    outline = Color(0xFFA0A5AC),
-                    outlineVariant = Color.White.copy(alpha = if (fluentDesign) 0.24f else 0.20f),
+                    onSurfaceVariant = Color(0xFFE5EAF6),
+                    surfaceContainerLow = Color(0xFF121B30).copy(alpha = 0.38f),
+                    surfaceContainer = Color(0xFF1A2540).copy(alpha = 0.46f),
+                    surfaceContainerHigh = Color(0xFF243252).copy(alpha = 0.56f),
+                    surfaceVariant = Color(0xFF1A2540).copy(alpha = 0.46f),
+                    outline = Color(0xFF99A5C2),
+                    outlineVariant = Color.White.copy(alpha = 0.22f),
+                )
+
+                ImageBackgroundPreset.GLASS_BLOCKS -> DarkColorScheme.copy(
+                    primary = Color(0xFFFFB26B),
+                    onPrimary = Color(0xFF3C1900),
+                    primaryContainer = Color(0xFF5D3113),
+                    onPrimaryContainer = Color(0xFFFFE2C7),
+                    secondary = Color(0xFF7AD8FF),
+                    onSecondary = Color(0xFF002638),
+                    secondaryContainer = Color(0xFF163D52),
+                    onSecondaryContainer = Color(0xFFD4F2FF),
+                    tertiary = Color(0xFFFFDC7A),
+                    onTertiary = Color(0xFF382700),
+                    tertiaryContainer = Color(0xFF4F3B12),
+                    onTertiaryContainer = Color(0xFFFFF0C7),
+                    background = Color(0xFF101824),
+                    onBackground = Color(0xFFFFFFFF),
+                    surface = Color(0xFF182231),
+                    onSurface = Color(0xFFFFFFFF),
+                    onSurfaceVariant = Color(0xFFE8ECF2),
+                    surfaceContainerLow = Color(0xFF16202E).copy(alpha = 0.38f),
+                    surfaceContainer = Color(0xFF1E2B3D).copy(alpha = 0.46f),
+                    surfaceContainerHigh = Color(0xFF28374D).copy(alpha = 0.56f),
+                    surfaceVariant = Color(0xFF1E2B3D).copy(alpha = 0.46f),
+                    outline = Color(0xFF9CA8B8),
+                    outlineVariant = Color.White.copy(alpha = 0.22f),
                 )
             }
         }
@@ -622,14 +641,12 @@ fun StokKuTheme(
         baseColorScheme
     }
 
-    CompositionLocalProvider(LocalFluentDesignEnabled provides fluentDesign) {
-        MaterialTheme(
-            colorScheme = colorScheme,
-            typography = Typography,
-            shapes = if (fluentDesign) FluentShapes else StokKuShapes,
-            content = content,
-        )
-    }
+    MaterialTheme(
+        colorScheme = colorScheme,
+        typography = Typography,
+        shapes = StokKuShapes,
+        content = content,
+    )
 }
 
 fun gradientColorsFor(preset: GradientPreset): List<Color> = when (preset) {
@@ -663,10 +680,11 @@ fun gradientGlowColorFor(preset: GradientPreset): Color = when (preset) {
 
 @DrawableRes
 fun imageDrawableFor(preset: ImageBackgroundPreset): Int = when (preset) {
-    ImageBackgroundPreset.PINE_GOLD -> R.drawable.img_theme_bg
-    ImageBackgroundPreset.MIDNIGHT_SAPPHIRE -> R.drawable.img_theme_bg_ocean
-    ImageBackgroundPreset.WARM_TERRACOTTA -> R.drawable.img_theme_bg_terracotta
-    ImageBackgroundPreset.OBSIDIAN_BRONZE -> R.drawable.img_theme_bg_obsidian
+    ImageBackgroundPreset.OCEAN_AMBER -> R.drawable.img_theme_bg
+    ImageBackgroundPreset.DEEP_OCEAN -> R.drawable.img_theme_bg_ocean
+    ImageBackgroundPreset.SILK_BLOOM -> R.drawable.img_theme_bg_silk
+    ImageBackgroundPreset.PRISM_WAVE -> R.drawable.img_theme_bg_prism
+    ImageBackgroundPreset.GLASS_BLOCKS -> R.drawable.img_theme_bg_glass
 }
 
 fun resolveManualPrimaryPair(
@@ -753,7 +771,6 @@ private fun applyManualPrimaryColor(
 
 private fun customImageColorScheme(
     seedArgb: Int,
-    fluentDesign: Boolean,
 ): ColorScheme {
     val hsv = FloatArray(3)
     android.graphics.Color.colorToHSV(seedArgb, hsv)
@@ -778,12 +795,12 @@ private fun customImageColorScheme(
             surface = Color(0xFF171A1D),
             onSurface = Color(0xFFFFFFFF),
             onSurfaceVariant = Color(0xFFE4E6E8),
-            surfaceContainerLow = Color(0xFF16191C).copy(alpha = if (fluentDesign) 0.50f else 0.58f),
-            surfaceContainer = Color(0xFF1E2226).copy(alpha = if (fluentDesign) 0.58f else 0.66f),
-            surfaceContainerHigh = Color(0xFF282D32).copy(alpha = 0.78f),
-            surfaceVariant = Color(0xFF1E2226).copy(alpha = 0.66f),
+            surfaceContainerLow = Color(0xFF16191C).copy(alpha = 0.38f),
+            surfaceContainer = Color(0xFF1E2226).copy(alpha = 0.46f),
+            surfaceContainerHigh = Color(0xFF282D32).copy(alpha = 0.56f),
+            surfaceVariant = Color(0xFF1E2226).copy(alpha = 0.46f),
             outline = Color(0xFFA0A5AC),
-            outlineVariant = Color.White.copy(alpha = if (fluentDesign) 0.24f else 0.20f),
+            outlineVariant = Color.White.copy(alpha = 0.22f),
         )
     }
 
@@ -833,14 +850,12 @@ private fun customImageColorScheme(
         surface = Color.hsl(hue, surfaceHueSat, 0.09f),
         onSurface = Color(0xFFFFFFFF),
         onSurfaceVariant = Color.hsl(hue, 0.14f, 0.90f),
-        surfaceContainerLow = Color.hsl(hue, surfaceHueSat, 0.08f)
-            .copy(alpha = if (fluentDesign) 0.50f else 0.58f),
-        surfaceContainer = Color.hsl(hue, surfaceHueSat, 0.12f)
-            .copy(alpha = if (fluentDesign) 0.58f else 0.66f),
-        surfaceContainerHigh = Color.hsl(hue, surfaceHueSat, 0.16f).copy(alpha = 0.78f),
-        surfaceVariant = Color.hsl(hue, surfaceHueSat, 0.12f).copy(alpha = 0.66f),
+        surfaceContainerLow = Color.hsl(hue, surfaceHueSat, 0.08f).copy(alpha = 0.38f),
+        surfaceContainer = Color.hsl(hue, surfaceHueSat, 0.12f).copy(alpha = 0.46f),
+        surfaceContainerHigh = Color.hsl(hue, surfaceHueSat, 0.16f).copy(alpha = 0.56f),
+        surfaceVariant = Color.hsl(hue, surfaceHueSat, 0.12f).copy(alpha = 0.46f),
         outline = Color.hsl(hue, 0.14f, 0.65f),
-        outlineVariant = Color.White.copy(alpha = if (fluentDesign) 0.24f else 0.20f),
+        outlineVariant = Color.White.copy(alpha = 0.22f),
     )
 }
 
@@ -852,7 +867,6 @@ fun ThemeBackdropBox(
 ) {
     val context = LocalContext.current
     val isInspection = LocalInspectionMode.current
-    val isFluent = settings.isFluentDesignActive
     val hazeState = rememberHazeState()
 
     Box(modifier = modifier.fillMaxSize()) {
@@ -863,116 +877,120 @@ fun ThemeBackdropBox(
         ) {
             when (settings.themeMode) {
                 ThemeMode.LIGHT -> {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(MaterialTheme.colorScheme.background)
-                            .background(
-                                Brush.radialGradient(
-                                    colors = listOf(
-                                        MaterialTheme.colorScheme.primary.copy(alpha = if (isFluent) 0.16f else 0.12f),
-                                        Color.Transparent,
-                                    ),
-                                    center = Offset(920f, 180f),
-                                    radius = 1050f,
-                                )
-                            )
-                            .background(
-                                Brush.radialGradient(
-                                    colors = listOf(
-                                        MaterialTheme.colorScheme.secondary.copy(alpha = if (isFluent) 0.13f else 0.10f),
-                                        Color.Transparent,
-                                    ),
-                                    center = Offset(140f, 1380f),
-                                    radius = 950f,
-                                )
-                            )
-                            .background(
-                                Brush.radialGradient(
-                                    colors = listOf(
-                                        MaterialTheme.colorScheme.tertiary.copy(alpha = 0.09f),
-                                        Color.Transparent,
-                                    ),
-                                    center = Offset(820f, 2000f),
-                                    radius = 900f,
-                                )
+                    val primary = MaterialTheme.colorScheme.primary
+                    val secondary = MaterialTheme.colorScheme.secondary
+                    val tertiary = MaterialTheme.colorScheme.tertiary
+                    val bgColor = MaterialTheme.colorScheme.background
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        drawRect(color = bgColor)
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                colors = listOf(primary.copy(alpha = 0.30f), Color.Transparent),
+                                center = Offset(size.width * 0.85f, size.height * 0.14f),
+                                radius = size.minDimension * 0.52f,
                             ),
-                    )
+                            radius = size.minDimension * 0.52f,
+                            center = Offset(size.width * 0.85f, size.height * 0.14f),
+                        )
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                colors = listOf(secondary.copy(alpha = 0.26f), Color.Transparent),
+                                center = Offset(size.width * 0.16f, size.height * 0.44f),
+                                radius = size.minDimension * 0.46f,
+                            ),
+                            radius = size.minDimension * 0.46f,
+                            center = Offset(size.width * 0.16f, size.height * 0.44f),
+                        )
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                colors = listOf(tertiary.copy(alpha = 0.24f), Color.Transparent),
+                                center = Offset(size.width * 0.78f, size.height * 0.78f),
+                                radius = size.minDimension * 0.48f,
+                            ),
+                            radius = size.minDimension * 0.48f,
+                            center = Offset(size.width * 0.78f, size.height * 0.78f),
+                        )
+                    }
                 }
 
                 ThemeMode.DARK -> {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(MaterialTheme.colorScheme.background)
-                            .background(
-                                Brush.radialGradient(
-                                    colors = listOf(
-                                        MaterialTheme.colorScheme.primary.copy(alpha = if (isFluent) 0.22f else 0.18f),
-                                        Color.Transparent,
-                                    ),
-                                    center = Offset(920f, 180f),
-                                    radius = 1050f,
-                                )
-                            )
-                            .background(
-                                Brush.radialGradient(
-                                    colors = listOf(
-                                        MaterialTheme.colorScheme.secondary.copy(alpha = if (isFluent) 0.15f else 0.12f),
-                                        Color.Transparent,
-                                    ),
-                                    center = Offset(140f, 1320f),
-                                    radius = 980f,
-                                )
-                            )
-                            .background(
-                                Brush.radialGradient(
-                                    colors = listOf(
-                                        MaterialTheme.colorScheme.tertiary.copy(alpha = 0.13f),
-                                        Color.Transparent,
-                                    ),
-                                    center = Offset(840f, 1980f),
-                                    radius = 920f,
-                                )
+                    val primary = MaterialTheme.colorScheme.primary
+                    val secondary = MaterialTheme.colorScheme.secondary
+                    val tertiary = MaterialTheme.colorScheme.tertiary
+                    val bgColor = MaterialTheme.colorScheme.background
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        drawRect(color = bgColor)
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                colors = listOf(primary.copy(alpha = 0.34f), Color.Transparent),
+                                center = Offset(size.width * 0.84f, size.height * 0.15f),
+                                radius = size.minDimension * 0.48f,
                             ),
-                    )
+                            radius = size.minDimension * 0.48f,
+                            center = Offset(size.width * 0.84f, size.height * 0.15f),
+                        )
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                colors = listOf(secondary.copy(alpha = 0.24f), Color.Transparent),
+                                center = Offset(size.width * 0.14f, size.height * 0.48f),
+                                radius = size.minDimension * 0.42f,
+                            ),
+                            radius = size.minDimension * 0.42f,
+                            center = Offset(size.width * 0.14f, size.height * 0.48f),
+                        )
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                colors = listOf(tertiary.copy(alpha = 0.26f), Color.Transparent),
+                                center = Offset(size.width * 0.78f, size.height * 0.82f),
+                                radius = size.minDimension * 0.45f,
+                            ),
+                            radius = size.minDimension * 0.45f,
+                            center = Offset(size.width * 0.78f, size.height * 0.82f),
+                        )
+                    }
                 }
 
                 ThemeMode.GRADIENT -> {
                     val baseColors = gradientColorsFor(settings.gradientPreset)
                     val glowColor = gradientGlowColorFor(settings.gradientPreset)
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(
-                                brush = Brush.linearGradient(
-                                    colors = baseColors,
-                                    start = Offset(0f, 0f),
-                                    end = Offset(1100f, 1900f),
-                                ),
-                            )
-                            .background(
-                                brush = Brush.radialGradient(
-                                    colors = listOf(
-                                        glowColor.copy(alpha = if (isFluent) 0.34f else 0.28f),
-                                        Color.Transparent,
-                                    ),
-                                    center = Offset(850f, 220f),
-                                    radius = 950f,
-                                ),
-                            )
-                            .background(
-                                brush = Brush.radialGradient(
-                                    colors = listOf(
-                                        MaterialTheme.colorScheme.secondary.copy(alpha = 0.18f),
-                                        Color.Transparent,
-                                    ),
-                                    center = Offset(160f, 1520f),
-                                    radius = 900f,
-                                ),
-                            )
-                            .background(Color(0xFF060B09).copy(alpha = if (isFluent) 0.06f else 0.10f)),
-                    )
+                    val primary = MaterialTheme.colorScheme.primary
+                    val secondary = MaterialTheme.colorScheme.secondary
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        drawRect(
+                            brush = Brush.linearGradient(
+                                colors = baseColors,
+                                start = Offset.Zero,
+                                end = Offset(size.width, size.height),
+                            ),
+                        )
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                colors = listOf(glowColor.copy(alpha = 0.44f), Color.Transparent),
+                                center = Offset(size.width * 0.82f, size.height * 0.18f),
+                                radius = size.minDimension * 0.50f,
+                            ),
+                            radius = size.minDimension * 0.50f,
+                            center = Offset(size.width * 0.82f, size.height * 0.18f),
+                        )
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                colors = listOf(secondary.copy(alpha = 0.28f), Color.Transparent),
+                                center = Offset(size.width * 0.16f, size.height * 0.62f),
+                                radius = size.minDimension * 0.44f,
+                            ),
+                            radius = size.minDimension * 0.44f,
+                            center = Offset(size.width * 0.16f, size.height * 0.62f),
+                        )
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                colors = listOf(primary.copy(alpha = 0.24f), Color.Transparent),
+                                center = Offset(size.width * 0.72f, size.height * 0.86f),
+                                radius = size.minDimension * 0.40f,
+                            ),
+                            radius = size.minDimension * 0.40f,
+                            center = Offset(size.width * 0.72f, size.height * 0.86f),
+                        )
+                    }
                 }
 
                 ThemeMode.IMAGE -> {
@@ -1013,8 +1031,8 @@ fun ThemeBackdropBox(
                             .background(
                                 Brush.verticalGradient(
                                     colors = listOf(
-                                        scrimBase.copy(alpha = if (isFluent) 0.34f else 0.40f),
-                                        scrimBase.copy(alpha = if (isFluent) 0.50f else 0.56f),
+                                        scrimBase.copy(alpha = 0.16f),
+                                        scrimBase.copy(alpha = 0.28f),
                                     ),
                                 ),
                             ),
