@@ -78,6 +78,7 @@ import com.example.ui.theme.fluentSheetBorderModifier
 import com.example.ui.theme.fluentSheetContainerColor
 import com.example.ui.theme.fluentSheetShape
 import com.example.ui.theme.fluentSurfaceBorder
+import com.example.ui.theme.isDarkAppTheme
 import com.example.ui.theme.glassTextFieldColors
 import kotlin.math.roundToLong
 
@@ -328,11 +329,21 @@ fun SaleFormSheet(
                     )
                 }
 
+                val isDark = isDarkAppTheme()
                 val totalPreviewShape = fluentCardShape(defaultRadius = 14.dp, fluentRadius = 8.dp)
+                val totalContentColor = if (isDark) {
+                    MaterialTheme.colorScheme.onSurface
+                } else {
+                    MaterialTheme.colorScheme.onPrimaryContainer
+                }
                 Surface(
                     shape = totalPreviewShape,
-                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.78f),
-                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    color = if (isDark) {
+                        fluentCardContainerColor(MaterialTheme.colorScheme.surfaceContainer)
+                    } else {
+                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.78f)
+                    },
+                    contentColor = totalContentColor,
                     modifier = Modifier
                         .fillMaxWidth()
                         .fluentSurfaceBorder(totalPreviewShape),
@@ -351,20 +362,24 @@ fun SaleFormSheet(
                             Text(
                                 text = "Total Penjualan",
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                color = totalContentColor,
                             )
                             Text(
                                 text = if (computedTotal != null) formatRupiah(computedTotal) else "Melebihi batas",
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                color = if (isDark) MaterialTheme.colorScheme.primary else totalContentColor,
                             )
                         }
                         if (parsedQty > 0L) {
                             Text(
                                 text = "Mengambil ${formatKgDecimal(rawUsedPreviewKg)} dari bahan baku",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.94f),
+                                color = if (isDark) {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                } else {
+                                    totalContentColor.copy(alpha = 0.94f)
+                                },
                             )
                         }
                     }

@@ -17,6 +17,7 @@ import com.example.data.StokKuDatabase
 import com.example.data.StqBackupCodec
 import com.example.data.ThemeMode
 import com.example.ui.screens.CalendarDayKey
+import com.example.ui.screens.calculateStockSnapshotForDay
 import com.example.ui.screens.dayKeyRangeMillis
 import com.example.ui.screens.filterMovementsForDay
 import com.example.ui.screens.filterSalesForDay
@@ -24,11 +25,18 @@ import com.example.ui.screens.resolveWriteTimestamp
 import com.example.ui.screens.shiftCalendarDay
 import com.example.ui.screens.timestampToDayKey
 import com.example.ui.screens.todayCalendarDayKey
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.test.junit4.createComposeRule
 import com.example.ui.theme.DarkForestPrimary
 import com.example.ui.theme.DarkOnForestPrimary
 import com.example.ui.theme.ForestPrimary
 import com.example.ui.theme.OnForestPrimary
+import com.example.ui.theme.StokKuTheme
+import com.example.ui.theme.fluentCardContainerColor
 import com.example.ui.theme.imageDrawableFor
+import com.example.ui.theme.isDarkAppTheme
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -36,6 +44,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -46,6 +55,9 @@ import java.util.TimeZone
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
 class ExampleRobolectricTest {
+
+  @get:Rule
+  val composeTestRule = createComposeRule()
 
   @Test
   fun `read string from context`() {
@@ -613,5 +625,176 @@ class ExampleRobolectricTest {
     val reloaded = SettingsStore(context)
     assertEquals(ThemeMode.IMAGE, reloaded.settings.value.themeMode)
     assertEquals(ImageBackgroundPreset.GLASS_BLOCKS, reloaded.settings.value.imagePreset)
+  }
+
+  @Test
+  fun `backdated raw material appears on creation date stock cards and decreases across transactions`() = runBlocking {
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    val db = Room.inMemoryDatabaseBuilder(context, StokKuDatabase::class.java)
+      .allowMainThreadQueries()
+      .build()
+    try {
+      val uid = LocalOfflineRepository.OFFLINE_USER_ID
+      val repo = LocalOfflineRepository(db.localInventoryDao())
+
+      val todayKey = todayCalendarDayKey()
+      val fourDaysAgoKey = shiftCalendarDay(todayKey, -4)
+      val threeDaysAgoKey = shiftCalendarDay(todayKey, -3)
+      val twoDaysAgoKey = shiftCalendarDay(todayKey, -2)
+      val yesterdayKey = shiftCalendarDay(todayKey, -1)
+
+      val threeDaysAgoTs = resolveWriteTimestamp(threeDaysAgoKey, todayKey)!!
+      val twoDaysAgoTs = resolveWriteTimestamp(twoDaysAgoKey, todayKey)!!
+      val yesterdayTs = resolveWriteTimestamp(yesterdayKey, todayKey)!!
+
+      // Create backdated raw material (10 sak + 5 kg = 255 kg) on 3 days ago
+      assertTrue(
+        repo.createItem(
+          userId = uid,
+          name = "Kedelai Impor",
+          sku = "KD-IMP",
+          quantity = 10L,
+          extraKg = 5.0,
+          minStock = 2L,
+          price = 300_000L,
+          notes = "Stok kiriman lampau",
+          transactionDate = threeDaysAgoTs,
+        ).isSuccess
+      )
+      assertTrue(
+        repo.createItem(
+          userId = uid,
+          name = "Tempe",
+          sku = "TP-01",
+          quantity = 0L,
+          extraKg = 0.0,
+          minStock = 0L,
+          price = 20_000L,
+          notes = "Bahan jadi",
+          transactionDate = threeDaysAgoTs,
+        ).isSuccess
+      )
+
+      val initialItems = repo.observeItems(uid).first()
+      val rawItem = initialItems.first { !it.isFinishedGood }
+      val finishedItem = initialItems.first { it.isFinishedGood }
+      assertEquals(threeDaysAgoKey, timestampToDayKey(rawItem.createdAt))
+
+      val initialMov = repo.observeMovements(uid).first().single()
+      assertEquals(threeDaysAgoKey, timestampToDayKey(initialMov.createdAt))
+      assertTrue(initialMov.note.startsWith("Stok awal barang baru"))
+
+      // 2 days ago: quick sale Rp 250.000 (12,5 -> 12 kg? Let's use explicit recordSale: 15 kg finished = 12 kg raw)
+      assertTrue(
+        repo.recordSale(
+          userId = uid,
+          item = finishedItem,
+          quantity = 15L,
+          unitPrice = 20_000L,
+          note = "Pembeli Lampau",
+          rawItems = listOf(rawItem),
+          sackWeightKg = 25,
+          transactionDate = twoDaysAgoTs,
+        ).isSuccess
+      )
+
+      // 1 day ago: manual remaining stock update to 230 kg (uses 13 kg from 243 kg -> 9 sak + 5 kg)
+      val rawAfterSale = repo.observeItems(uid).first().first { it.id == rawItem.id }
+      assertEquals(9L, rawAfterSale.quantity)
+      assertEquals(18.0, rawAfterSale.extraKg, 1e-6) // 255 - 12 = 243 kg = 9 sak + 18 kg
+
+      assertTrue(
+        repo.updateRawRemainingStock(
+          userId = uid,
+          rawItem = rawAfterSale,
+          remainingTotalKg = 230.0,
+          sackWeightKg = 25,
+          note = "Cek sisa kemarin",
+          transactionDate = yesterdayTs,
+        ).isSuccess
+      )
+
+      val finalItems = repo.observeItems(uid).first()
+      val finalMovements = repo.observeMovements(uid).first()
+
+      // Before creation (4 days ago): did not exist yet, 0 kg
+      val snapDayMinus4 = calculateStockSnapshotForDay(finalItems, finalMovements, fourDaysAgoKey, sackWeightKg = 25, todayKey = todayKey)
+      assertFalse(snapDayMinus4.items.first { it.item.id == rawItem.id }.existedOnDay)
+      assertEquals(0, snapDayMinus4.toInventorySummary().totalProducts)
+      assertEquals(0.0, snapDayMinus4.rawTotalKg, 1e-6)
+
+      // Creation date (3 days ago): recorded on stock card with full 255 kg (10 sak + 5 kg)
+      val snapDayMinus3 = calculateStockSnapshotForDay(finalItems, finalMovements, threeDaysAgoKey, sackWeightKg = 25, todayKey = todayKey)
+      val rawSnap3 = snapDayMinus3.items.first { it.item.id == rawItem.id }
+      assertTrue(rawSnap3.existedOnDay)
+      assertEquals(2, snapDayMinus3.toInventorySummary().totalProducts)
+      assertEquals(10L, rawSnap3.item.quantity)
+      assertEquals(5.0, rawSnap3.item.extraKg, 1e-6)
+      assertEquals(255.0, snapDayMinus3.rawTotalKg, 1e-6)
+
+      // 2 days ago: reduced by 12 kg sale -> 243 kg (9 sak + 18 kg)
+      val snapDayMinus2 = calculateStockSnapshotForDay(finalItems, finalMovements, twoDaysAgoKey, sackWeightKg = 25, todayKey = todayKey)
+      val rawSnap2 = snapDayMinus2.items.first { it.item.id == rawItem.id }
+      assertEquals(9L, rawSnap2.item.quantity)
+      assertEquals(18.0, rawSnap2.item.extraKg, 1e-6)
+      assertEquals(243.0, snapDayMinus2.rawTotalKg, 1e-6)
+
+      // 1 day ago & Today: reduced further by 13 kg remaining update -> 230 kg (9 sak + 5 kg)
+      val snapDayMinus1 = calculateStockSnapshotForDay(finalItems, finalMovements, yesterdayKey, sackWeightKg = 25, todayKey = todayKey)
+      assertEquals(9L, snapDayMinus1.rawTotalSacks)
+      assertEquals(5.0, snapDayMinus1.rawTotalExtraKg, 1e-6)
+      assertEquals(230.0, snapDayMinus1.rawTotalKg, 1e-6)
+
+      val snapToday = calculateStockSnapshotForDay(finalItems, finalMovements, todayKey, sackWeightKg = 25, todayKey = todayKey)
+      assertEquals(9L, snapToday.rawTotalSacks)
+      assertEquals(5.0, snapToday.rawTotalExtraKg, 1e-6)
+      assertEquals(230.0, snapToday.rawTotalKg, 1e-6)
+    } finally {
+      db.close()
+    }
+  }
+
+  @Test
+  fun `dark theme uses neutral dark glass container tints while preserving translucency`() {
+    var darkLow = Color.Unspecified
+    var darkMid = Color.Unspecified
+    var darkHigh = Color.Unspecified
+    var darkCardContainer = Color.Unspecified
+    var isDarkFlag = false
+    var lightFlag = true
+
+    composeTestRule.setContent {
+      StokKuTheme(themeMode = ThemeMode.DARK, dynamicColor = true) {
+        darkLow = MaterialTheme.colorScheme.surfaceContainerLow
+        darkMid = MaterialTheme.colorScheme.surfaceContainer
+        darkHigh = MaterialTheme.colorScheme.surfaceContainerHigh
+        darkCardContainer = fluentCardContainerColor(darkLow)
+        isDarkFlag = isDarkAppTheme()
+      }
+      StokKuTheme(themeMode = ThemeMode.LIGHT) {
+        lightFlag = isDarkAppTheme()
+      }
+    }
+
+    composeTestRule.runOnIdle {
+      assertTrue(isDarkFlag)
+      assertFalse(lightFlag)
+
+      // Neutral dark charcoal tones (no strong green/brown/wallpaper cast)
+      listOf(darkLow, darkMid, darkHigh).forEach { surface ->
+        val maxChannel = maxOf(surface.red, surface.green, surface.blue)
+        val minChannel = minOf(surface.red, surface.green, surface.blue)
+        assertTrue("Expected low color saturation on dark box $surface", maxChannel - minChannel <= 0.05f)
+        assertTrue("Expected dark RGB intensity on dark box $surface", maxChannel <= 0.22f)
+        assertTrue("Expected translucent alpha < 1 on dark box $surface", surface.alpha in 0.30f..0.75f)
+      }
+
+      // Glass card container preserves transparency
+      assertTrue(
+        "Expected translucent card glass alpha, got ${darkCardContainer.alpha}",
+        darkCardContainer.alpha in 0.28f..0.44f
+      )
+      assertTrue(darkCardContainer.luminance() < 0.05f)
+    }
   }
 }

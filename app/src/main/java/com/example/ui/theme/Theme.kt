@@ -134,12 +134,15 @@ val LocalHazeState = staticCompositionLocalOf<HazeState?> { null }
 val LocalInsideOverlayWindow = staticCompositionLocalOf { false }
 
 @Composable
+fun isDarkAppTheme(): Boolean = MaterialTheme.colorScheme.background.luminance() <= 0.5f
+
+@Composable
 fun glassBorder(selected: Boolean = false): BorderStroke {
     val isLight = MaterialTheme.colorScheme.background.luminance() > 0.5f
     val borderColor = when {
         selected -> MaterialTheme.colorScheme.primary
         isLight -> Color.White.copy(alpha = 0.80f)
-        else -> Color.White.copy(alpha = 0.28f)
+        else -> Color.White.copy(alpha = 0.24f)
     }
     return BorderStroke(width = if (selected) 1.5.dp else 1.dp, color = borderColor)
 }
@@ -403,22 +406,22 @@ fun StokKuTheme(
 
         ThemeMode.DARK -> {
             val base = if (useDynamic) {
-                dynamicDarkColorScheme(context).copy(
-                    background = DarkBackground,
-                    surface = DarkSurface,
-                    onBackground = DarkOnSurface,
-                    onSurface = DarkOnSurface,
-                    onSurfaceVariant = DarkOnSurfaceVariant,
-                )
+                dynamicDarkColorScheme(context)
             } else {
                 DarkColorScheme
             }
             base.copy(
+                background = DarkBackground,
+                surface = DarkSurface,
+                onBackground = DarkOnSurface,
+                onSurface = DarkOnSurface,
+                onSurfaceVariant = DarkOnSurfaceVariant,
+                outline = DarkOutline,
                 outlineVariant = Color.White.copy(alpha = 0.18f),
-                surfaceContainerLow = base.surfaceContainerLow.copy(alpha = 0.46f),
-                surfaceContainer = base.surfaceContainer.copy(alpha = 0.54f),
-                surfaceContainerHigh = base.surfaceContainerHigh.copy(alpha = 0.64f),
-                surfaceVariant = base.surfaceVariant.copy(alpha = 0.50f),
+                surfaceContainerLow = DarkSurfaceContainerLow.copy(alpha = 0.46f),
+                surfaceContainer = DarkSurfaceContainer.copy(alpha = 0.54f),
+                surfaceContainerHigh = DarkSurfaceContainerHigh.copy(alpha = 0.64f),
+                surfaceVariant = DarkSurfaceContainer.copy(alpha = 0.50f),
             )
         }
 
@@ -430,14 +433,14 @@ fun StokKuTheme(
                 onPrimaryContainer = DarkOnForestContainer,
                 background = Color(0xFF0C1F16),
                 onBackground = Color(0xFFFFFFFF),
-                surface = Color(0xFF13221B),
+                surface = DarkSurface,
                 onSurface = Color(0xFFFFFFFF),
-                onSurfaceVariant = Color(0xFFEAECE4),
-                surfaceContainerLow = Color(0xFF121F18).copy(alpha = 0.42f),
-                surfaceContainer = Color(0xFF192921).copy(alpha = 0.50f),
-                surfaceContainerHigh = Color(0xFF22352B).copy(alpha = 0.60f),
-                surfaceVariant = Color(0xFF192921).copy(alpha = 0.48f),
-                outline = Color(0xFFA6ABA0),
+                onSurfaceVariant = DarkOnSurfaceVariant,
+                surfaceContainerLow = DarkSurfaceContainerLow.copy(alpha = 0.42f),
+                surfaceContainer = DarkSurfaceContainer.copy(alpha = 0.50f),
+                surfaceContainerHigh = DarkSurfaceContainerHigh.copy(alpha = 0.60f),
+                surfaceVariant = DarkSurfaceContainer.copy(alpha = 0.48f),
+                outline = DarkOutline,
                 outlineVariant = Color.White.copy(alpha = 0.20f),
             )
 
@@ -456,14 +459,14 @@ fun StokKuTheme(
                 onTertiaryContainer = Color(0xFFFCE6C2),
                 background = Color(0xFF0A1424),
                 onBackground = Color(0xFFFFFFFF),
-                surface = Color(0xFF111D2D),
+                surface = DarkSurface,
                 onSurface = Color(0xFFFFFFFF),
-                onSurfaceVariant = Color(0xFFE0EBF6),
-                surfaceContainerLow = Color(0xFF101B2A).copy(alpha = 0.42f),
-                surfaceContainer = Color(0xFF162436).copy(alpha = 0.50f),
-                surfaceContainerHigh = Color(0xFF1E2F45).copy(alpha = 0.60f),
-                surfaceVariant = Color(0xFF162436).copy(alpha = 0.48f),
-                outline = Color(0xFF99ACC2),
+                onSurfaceVariant = DarkOnSurfaceVariant,
+                surfaceContainerLow = DarkSurfaceContainerLow.copy(alpha = 0.42f),
+                surfaceContainer = DarkSurfaceContainer.copy(alpha = 0.50f),
+                surfaceContainerHigh = DarkSurfaceContainerHigh.copy(alpha = 0.60f),
+                surfaceVariant = DarkSurfaceContainer.copy(alpha = 0.48f),
+                outline = DarkOutline,
                 outlineVariant = Color.White.copy(alpha = 0.20f),
             )
 
@@ -482,14 +485,14 @@ fun StokKuTheme(
                 onTertiaryContainer = Color(0xFFFCE8C7),
                 background = Color(0xFF1C101B),
                 onBackground = Color(0xFFFFFFFF),
-                surface = Color(0xFF23161B),
+                surface = DarkSurface,
                 onSurface = Color(0xFFFFFFFF),
-                onSurfaceVariant = Color(0xFFF3E4E0),
-                surfaceContainerLow = Color(0xFF22161A).copy(alpha = 0.42f),
-                surfaceContainer = Color(0xFF2C1D22).copy(alpha = 0.50f),
-                surfaceContainerHigh = Color(0xFF36242A).copy(alpha = 0.60f),
-                surfaceVariant = Color(0xFF2C1D22).copy(alpha = 0.48f),
-                outline = Color(0xFFBBA4A1),
+                onSurfaceVariant = DarkOnSurfaceVariant,
+                surfaceContainerLow = DarkSurfaceContainerLow.copy(alpha = 0.42f),
+                surfaceContainer = DarkSurfaceContainer.copy(alpha = 0.50f),
+                surfaceContainerHigh = DarkSurfaceContainerHigh.copy(alpha = 0.60f),
+                surfaceVariant = DarkSurfaceContainer.copy(alpha = 0.48f),
+                outline = DarkOutline,
                 outlineVariant = Color.White.copy(alpha = 0.20f),
             )
         }
@@ -513,14 +516,14 @@ fun StokKuTheme(
                     onTertiaryContainer = Color(0xFFCFF4FF),
                     background = Color(0xFF091423),
                     onBackground = Color(0xFFFFFFFF),
-                    surface = Color(0xFF101C2E),
+                    surface = DarkSurface,
                     onSurface = Color(0xFFFFFFFF),
-                    onSurfaceVariant = Color(0xFFE2EBF4),
-                    surfaceContainerLow = Color(0xFF0F1B2C).copy(alpha = 0.38f),
-                    surfaceContainer = Color(0xFF16253A).copy(alpha = 0.46f),
-                    surfaceContainerHigh = Color(0xFF1F324D).copy(alpha = 0.56f),
-                    surfaceVariant = Color(0xFF16253A).copy(alpha = 0.46f),
-                    outline = Color(0xFF94A7BE),
+                    onSurfaceVariant = DarkOnSurfaceVariant,
+                    surfaceContainerLow = DarkSurfaceContainerLow.copy(alpha = 0.38f),
+                    surfaceContainer = DarkSurfaceContainer.copy(alpha = 0.46f),
+                    surfaceContainerHigh = DarkSurfaceContainerHigh.copy(alpha = 0.56f),
+                    surfaceVariant = DarkSurfaceContainer.copy(alpha = 0.46f),
+                    outline = DarkOutline,
                     outlineVariant = Color.White.copy(alpha = 0.22f),
                 )
 
@@ -539,14 +542,14 @@ fun StokKuTheme(
                     onTertiaryContainer = Color(0xFFE2ECF8),
                     background = Color(0xFF07131F),
                     onBackground = Color(0xFFFFFFFF),
-                    surface = Color(0xFF0E1D2D),
+                    surface = DarkSurface,
                     onSurface = Color(0xFFFFFFFF),
-                    onSurfaceVariant = Color(0xFFE0ECF6),
-                    surfaceContainerLow = Color(0xFF0C1A29).copy(alpha = 0.38f),
-                    surfaceContainer = Color(0xFF122438).copy(alpha = 0.46f),
-                    surfaceContainerHigh = Color(0xFF1A314A).copy(alpha = 0.56f),
-                    surfaceVariant = Color(0xFF122438).copy(alpha = 0.46f),
-                    outline = Color(0xFF8FA7BE),
+                    onSurfaceVariant = DarkOnSurfaceVariant,
+                    surfaceContainerLow = DarkSurfaceContainerLow.copy(alpha = 0.38f),
+                    surfaceContainer = DarkSurfaceContainer.copy(alpha = 0.46f),
+                    surfaceContainerHigh = DarkSurfaceContainerHigh.copy(alpha = 0.56f),
+                    surfaceVariant = DarkSurfaceContainer.copy(alpha = 0.46f),
+                    outline = DarkOutline,
                     outlineVariant = Color.White.copy(alpha = 0.22f),
                 )
 
@@ -565,14 +568,14 @@ fun StokKuTheme(
                     onTertiaryContainer = Color(0xFFFFDADE),
                     background = Color(0xFF11161F),
                     onBackground = Color(0xFFFFFFFF),
-                    surface = Color(0xFF191F2B),
+                    surface = DarkSurface,
                     onSurface = Color(0xFFFFFFFF),
-                    onSurfaceVariant = Color(0xFFECE6E6),
-                    surfaceContainerLow = Color(0xFF171D28).copy(alpha = 0.38f),
-                    surfaceContainer = Color(0xFF212836).copy(alpha = 0.46f),
-                    surfaceContainerHigh = Color(0xFF2C3445).copy(alpha = 0.56f),
-                    surfaceVariant = Color(0xFF212836).copy(alpha = 0.46f),
-                    outline = Color(0xFFA7ACB8),
+                    onSurfaceVariant = DarkOnSurfaceVariant,
+                    surfaceContainerLow = DarkSurfaceContainerLow.copy(alpha = 0.38f),
+                    surfaceContainer = DarkSurfaceContainer.copy(alpha = 0.46f),
+                    surfaceContainerHigh = DarkSurfaceContainerHigh.copy(alpha = 0.56f),
+                    surfaceVariant = DarkSurfaceContainer.copy(alpha = 0.46f),
+                    outline = DarkOutline,
                     outlineVariant = Color.White.copy(alpha = 0.22f),
                 )
 
@@ -591,14 +594,14 @@ fun StokKuTheme(
                     onTertiaryContainer = Color(0xFFFFDFD9),
                     background = Color(0xFF0D1426),
                     onBackground = Color(0xFFFFFFFF),
-                    surface = Color(0xFF141D33),
+                    surface = DarkSurface,
                     onSurface = Color(0xFFFFFFFF),
-                    onSurfaceVariant = Color(0xFFE5EAF6),
-                    surfaceContainerLow = Color(0xFF121B30).copy(alpha = 0.38f),
-                    surfaceContainer = Color(0xFF1A2540).copy(alpha = 0.46f),
-                    surfaceContainerHigh = Color(0xFF243252).copy(alpha = 0.56f),
-                    surfaceVariant = Color(0xFF1A2540).copy(alpha = 0.46f),
-                    outline = Color(0xFF99A5C2),
+                    onSurfaceVariant = DarkOnSurfaceVariant,
+                    surfaceContainerLow = DarkSurfaceContainerLow.copy(alpha = 0.38f),
+                    surfaceContainer = DarkSurfaceContainer.copy(alpha = 0.46f),
+                    surfaceContainerHigh = DarkSurfaceContainerHigh.copy(alpha = 0.56f),
+                    surfaceVariant = DarkSurfaceContainer.copy(alpha = 0.46f),
+                    outline = DarkOutline,
                     outlineVariant = Color.White.copy(alpha = 0.22f),
                 )
 
@@ -617,14 +620,14 @@ fun StokKuTheme(
                     onTertiaryContainer = Color(0xFFFFF0C7),
                     background = Color(0xFF101824),
                     onBackground = Color(0xFFFFFFFF),
-                    surface = Color(0xFF182231),
+                    surface = DarkSurface,
                     onSurface = Color(0xFFFFFFFF),
-                    onSurfaceVariant = Color(0xFFE8ECF2),
-                    surfaceContainerLow = Color(0xFF16202E).copy(alpha = 0.38f),
-                    surfaceContainer = Color(0xFF1E2B3D).copy(alpha = 0.46f),
-                    surfaceContainerHigh = Color(0xFF28374D).copy(alpha = 0.56f),
-                    surfaceVariant = Color(0xFF1E2B3D).copy(alpha = 0.46f),
-                    outline = Color(0xFF9CA8B8),
+                    onSurfaceVariant = DarkOnSurfaceVariant,
+                    surfaceContainerLow = DarkSurfaceContainerLow.copy(alpha = 0.38f),
+                    surfaceContainer = DarkSurfaceContainer.copy(alpha = 0.46f),
+                    surfaceContainerHigh = DarkSurfaceContainerHigh.copy(alpha = 0.56f),
+                    surfaceVariant = DarkSurfaceContainer.copy(alpha = 0.46f),
+                    outline = DarkOutline,
                     outlineVariant = Color.White.copy(alpha = 0.22f),
                 )
             }
@@ -831,7 +834,6 @@ private fun customImageColorScheme(
     val tertiaryContainer = Color.hsl(terHue, (terSat * 0.65f), 0.23f)
     val onTertiaryContainer = Color.hsl(terHue, terSat, 0.90f)
 
-    val surfaceHueSat = 0.18f
     return DarkColorScheme.copy(
         primary = primary,
         onPrimary = onPrimary,
@@ -845,16 +847,16 @@ private fun customImageColorScheme(
         onTertiary = onTertiary,
         tertiaryContainer = tertiaryContainer,
         onTertiaryContainer = onTertiaryContainer,
-        background = Color.hsl(hue, surfaceHueSat, 0.06f),
+        background = DarkBackground,
         onBackground = Color(0xFFFFFFFF),
-        surface = Color.hsl(hue, surfaceHueSat, 0.09f),
+        surface = DarkSurface,
         onSurface = Color(0xFFFFFFFF),
-        onSurfaceVariant = Color.hsl(hue, 0.14f, 0.90f),
-        surfaceContainerLow = Color.hsl(hue, surfaceHueSat, 0.08f).copy(alpha = 0.38f),
-        surfaceContainer = Color.hsl(hue, surfaceHueSat, 0.12f).copy(alpha = 0.46f),
-        surfaceContainerHigh = Color.hsl(hue, surfaceHueSat, 0.16f).copy(alpha = 0.56f),
-        surfaceVariant = Color.hsl(hue, surfaceHueSat, 0.12f).copy(alpha = 0.46f),
-        outline = Color.hsl(hue, 0.14f, 0.65f),
+        onSurfaceVariant = DarkOnSurfaceVariant,
+        surfaceContainerLow = DarkSurfaceContainerLow.copy(alpha = 0.38f),
+        surfaceContainer = DarkSurfaceContainer.copy(alpha = 0.46f),
+        surfaceContainerHigh = DarkSurfaceContainerHigh.copy(alpha = 0.56f),
+        surfaceVariant = DarkSurfaceContainer.copy(alpha = 0.46f),
+        outline = DarkOutline,
         outlineVariant = Color.White.copy(alpha = 0.22f),
     )
 }
@@ -914,37 +916,34 @@ fun ThemeBackdropBox(
                 }
 
                 ThemeMode.DARK -> {
-                    val primary = MaterialTheme.colorScheme.primary
-                    val secondary = MaterialTheme.colorScheme.secondary
-                    val tertiary = MaterialTheme.colorScheme.tertiary
                     val bgColor = MaterialTheme.colorScheme.background
                     Canvas(modifier = Modifier.fillMaxSize()) {
                         drawRect(color = bgColor)
                         drawCircle(
                             brush = Brush.radialGradient(
-                                colors = listOf(primary.copy(alpha = 0.34f), Color.Transparent),
+                                colors = listOf(Color(0xFF282D35).copy(alpha = 0.34f), Color.Transparent),
                                 center = Offset(size.width * 0.84f, size.height * 0.15f),
-                                radius = size.minDimension * 0.48f,
+                                radius = size.minDimension * 0.50f,
                             ),
-                            radius = size.minDimension * 0.48f,
+                            radius = size.minDimension * 0.50f,
                             center = Offset(size.width * 0.84f, size.height * 0.15f),
                         )
                         drawCircle(
                             brush = Brush.radialGradient(
-                                colors = listOf(secondary.copy(alpha = 0.24f), Color.Transparent),
+                                colors = listOf(Color(0xFF1F232A).copy(alpha = 0.28f), Color.Transparent),
                                 center = Offset(size.width * 0.14f, size.height * 0.48f),
-                                radius = size.minDimension * 0.42f,
+                                radius = size.minDimension * 0.44f,
                             ),
-                            radius = size.minDimension * 0.42f,
+                            radius = size.minDimension * 0.44f,
                             center = Offset(size.width * 0.14f, size.height * 0.48f),
                         )
                         drawCircle(
                             brush = Brush.radialGradient(
-                                colors = listOf(tertiary.copy(alpha = 0.26f), Color.Transparent),
+                                colors = listOf(Color(0xFF262A31).copy(alpha = 0.30f), Color.Transparent),
                                 center = Offset(size.width * 0.78f, size.height * 0.82f),
-                                radius = size.minDimension * 0.45f,
+                                radius = size.minDimension * 0.46f,
                             ),
-                            radius = size.minDimension * 0.45f,
+                            radius = size.minDimension * 0.46f,
                             center = Offset(size.width * 0.78f, size.height * 0.82f),
                         )
                     }

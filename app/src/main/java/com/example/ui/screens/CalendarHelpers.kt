@@ -525,6 +525,7 @@ data class DayStockItemSnapshot(
     val dayNetDeltaKg: Double = 0.0,
     val dayMovementCount: Int = 0,
     val dayNetDeltaSacks: Long = 0L,
+    val existedOnDay: Boolean = true,
 )
 
 data class DayStockSummary(
@@ -540,7 +541,7 @@ data class DayStockSummary(
     val outOfStockCount: Int = 0,
 ) {
     fun toInventorySummary(): InventorySummary = InventorySummary(
-        totalProducts = items.size,
+        totalProducts = items.count { it.existedOnDay },
         totalUnits = rawTotalSacks,
         totalExtraKg = rawTotalExtraKg,
         totalValue = totalValue,
@@ -603,8 +604,8 @@ fun calculateStockSnapshotForDay(
         val dayNetDeltaKg = roundKgValue(onDayMovements.sumOf { movementSignedKgImpact(it, sackWeightKg) })
         val dayNetDeltaSacks = onDayMovements.sumOf { it.delta }
 
-        val snapshotItem = if (targetDayKey >= todayKey) {
-            item
+        val (snapshotItem, existedOnDay) = if (targetDayKey >= todayKey) {
+            item to true
         } else {
             val futureMovements = itemMovements.filter { mov ->
                 val movDay = timestampToDayKey(mov.createdAt, timeZone) ?: todayKey
@@ -615,12 +616,12 @@ fun calculateStockSnapshotForDay(
                 val movDay = timestampToDayKey(mov.createdAt, timeZone) ?: todayKey
                 movDay <= targetDayKey
             }
-
-            val dayTotalKg = if (
+            val createdAfterTargetOnly =
                 createdDay != null &&
-                createdDay > targetDayKey &&
-                hasNoPriorOrSameDayMovements
-            ) {
+                    createdDay > targetDayKey &&
+                    hasNoPriorOrSameDayMovements
+
+            val dayTotalKg = if (createdAfterTargetOnly) {
                 0.0
             } else {
                 val futureNetKg = futureMovements.sumOf { movementSignedKgImpact(it, sackWeightKg) }
@@ -631,7 +632,7 @@ fun calculateStockSnapshotForDay(
                 .coerceIn(0L, 10_000_000L)
             val dayExtraKg = roundKgValue((dayTotalKg - daySak * safeSackWeight).coerceAtLeast(0.0))
                 .coerceIn(0.0, 10_000_000.0)
-            item.copy(quantity = daySak, extraKg = dayExtraKg)
+            item.copy(quantity = daySak, extraKg = dayExtraKg) to !createdAfterTargetOnly
         }
 
         DayStockItemSnapshot(
@@ -639,14 +640,15 @@ fun calculateStockSnapshotForDay(
             dayNetDeltaKg = dayNetDeltaKg,
             dayMovementCount = onDayMovements.size,
             dayNetDeltaSacks = dayNetDeltaSacks,
+            existedOnDay = existedOnDay,
         )
     }
 
-    val snapshotItems = snapshots.map { it.item }
-    val rawItems = snapshotItems.filter { !it.isFinishedGood }
+    val existedItems = snapshots.filter { it.existedOnDay }.map { it.item }
+    val rawItems = existedItems.filter { !it.isFinishedGood }
     val rawTotalSacks = rawItems.sumOf { it.quantity }
     val rawTotalExtraKg = roundKgValue(rawItems.sumOf { it.extraKg })
-    val rawTotalKg = calculateRawTotalKg(snapshotItems, sackWeightKg)
+    val rawTotalKg = calculateRawTotalKg(existedItems, sackWeightKg)
     val finishedKgExact = calculateFinishedStockKgExact(rawTotalKg)
     val finishedKgLong = calculateFinishedStockKgLong(rawTotalKg)
 
@@ -659,10 +661,10 @@ fun calculateStockSnapshotForDay(
         finishedStockKgExact = finishedKgExact,
         finishedStockKgLong = finishedKgLong,
         totalValue = rawItems.sumOf { it.totalValue },
-        lowStockCount = snapshotItems.count {
+        lowStockCount = existedItems.count {
             it.effectiveStockStatus(finishedKgLong) == StockHealthStatus.LOW_STOCK
         },
-        outOfStockCount = snapshotItems.count {
+        outOfStockCount = existedItems.count {
             it.effectiveStockStatus(finishedKgLong) == StockHealthStatus.OUT_OF_STOCK
         },
     )

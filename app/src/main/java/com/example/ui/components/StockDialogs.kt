@@ -86,6 +86,7 @@ import com.example.ui.theme.fluentSheetShape
 import com.example.ui.theme.fluentSurfaceBorder
 import com.example.ui.theme.glassBlur
 import com.example.ui.theme.glassTextFieldColors
+import com.example.ui.theme.isDarkAppTheme
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -95,6 +96,7 @@ fun ItemFormSheet(
     defaultMinStock: Long = 5L,
     useSackUnit: Boolean = false,
     sackWeightKg: Int = 25,
+    initialDayKey: CalendarDayKey = todayCalendarDayKey(),
     onDismiss: () -> Unit,
     onSave: (
         name: String,
@@ -104,10 +106,15 @@ fun ItemFormSheet(
         minStock: Long,
         price: Long,
         notes: String,
+        transactionDate: Timestamp?,
     ) -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val isEdit = existingItem != null
+    val todayKey = rememberCurrentDayKey()
+    var selectedDayKey by remember(existingItem, initialDayKey) {
+        mutableStateOf(if (initialDayKey > todayKey) todayKey else initialDayKey)
+    }
 
     var name by remember(existingItem) { mutableStateOf(existingItem?.name ?: "") }
     var sku by remember(existingItem) { mutableStateOf(existingItem?.sku ?: "") }
@@ -276,6 +283,15 @@ fun ItemFormSheet(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.primary,
                     )
+
+                    TransactionDateField(
+                        selectedDayKey = selectedDayKey,
+                        todayKey = todayKey,
+                        onSelectDayKey = { selectedDayKey = it },
+                        label = "Tanggal Tambah Barang",
+                        enabled = !isSaving,
+                        testTag = "item_date_picker",
+                    )
                 }
 
                 OutlinedTextField(
@@ -393,6 +409,7 @@ fun ItemFormSheet(
                             min!!,
                             price!!,
                             notes.trim(),
+                            if (isEdit) null else resolveWriteTimestamp(selectedDayKey, todayKey),
                         )
                     }
                 },
@@ -791,10 +808,20 @@ fun EditMovementDialog(
                 ) {
                     when {
                         isSaleLinked -> {
+                            val isDark = isDarkAppTheme()
                             val noteShape = fluentCardShape(defaultRadius = 12.dp, fluentRadius = 6.dp)
                             Surface(
                                 shape = noteShape,
-                                color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.68f),
+                                color = if (isDark) {
+                                    fluentCardContainerColor(MaterialTheme.colorScheme.surfaceContainer)
+                                } else {
+                                    MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.68f)
+                                },
+                                border = if (isDark) {
+                                    BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.42f))
+                                } else {
+                                    null
+                                },
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .fluentSurfaceBorder(noteShape),
@@ -802,7 +829,11 @@ fun EditMovementDialog(
                                 Text(
                                     text = "Mutasi ini tercatat otomatis dari Penjualan. Untuk mengubah jumlah kg, edit transaksi di menu Penjualan. Di sini Anda dapat memperbarui catatan dan tanggal.",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    color = if (isDark) {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    } else {
+                                        MaterialTheme.colorScheme.onSecondaryContainer
+                                    },
                                     modifier = Modifier.padding(12.dp),
                                 )
                             }
@@ -1383,11 +1414,25 @@ fun ManualRawRemainingStockDialog(
                 )
 
                 if (latestRemainingMovement != null && lastUsedKg != null) {
+                    val isDark = isDarkAppTheme()
                     val resetBannerShape = fluentCardShape(defaultRadius = 10.dp, fluentRadius = 6.dp)
                     Surface(
                         shape = resetBannerShape,
-                        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.72f),
-                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                        color = if (isDark) {
+                            fluentCardContainerColor(MaterialTheme.colorScheme.surfaceContainer)
+                        } else {
+                            MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.72f)
+                        },
+                        contentColor = if (isDark) {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        } else {
+                            MaterialTheme.colorScheme.onSecondaryContainer
+                        },
+                        border = if (isDark) {
+                            BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.42f))
+                        } else {
+                            null
+                        },
                         modifier = Modifier
                             .fillMaxWidth()
                             .fluentSurfaceBorder(resetBannerShape),
@@ -1399,7 +1444,11 @@ fun ManualRawRemainingStockDialog(
                                 "Input sisa stok terakhir (-${formatKgDecimal(lastUsedKg)}). Ketuk Reset untuk kembali ke stok semula."
                             },
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                            color = if (isDark) {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            } else {
+                                MaterialTheme.colorScheme.onSecondaryContainer
+                            },
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                         )
                     }

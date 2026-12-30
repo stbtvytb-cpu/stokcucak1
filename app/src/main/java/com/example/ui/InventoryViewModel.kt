@@ -271,6 +271,7 @@ class InventoryViewModel(
         minStock: Long,
         price: Long,
         notes: String,
+        transactionDate: Timestamp? = null,
         onComplete: () -> Unit,
     ) {
         viewModelScope.launch {
@@ -284,6 +285,7 @@ class InventoryViewModel(
                 minStock = minStock,
                 price = price,
                 notes = notes,
+                transactionDate = transactionDate,
             )
             _isMutating.value = false
             result.onSuccess {

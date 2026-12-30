@@ -40,6 +40,7 @@ class LocalOfflineRepository(
         minStock: Long,
         price: Long,
         notes: String,
+        transactionDate: Timestamp?,
     ): Result<Unit> = try {
         val cleanName = name.trim()
         val cleanSku = sku.trim()
@@ -57,6 +58,7 @@ class LocalOfflineRepository(
         require(cleanNotes.length <= 300) { "Catatan maksimal 300 karakter." }
 
         val now = System.currentTimeMillis()
+        val txMillis = resolveTransactionMillis(transactionDate, now)
         val itemId = newValidId()
         val entity = LocalStockItemEntity(
             id = itemId,
@@ -67,7 +69,7 @@ class LocalOfflineRepository(
             minStock = minStock,
             price = price,
             notes = cleanNotes,
-            createdAtMillis = now,
+            createdAtMillis = txMillis,
             updatedAtMillis = now,
         )
         val initialMovement = if (quantity > 0L) {
@@ -85,7 +87,7 @@ class LocalOfflineRepository(
                 previousQty = 0L,
                 newQty = quantity,
                 note = noteText,
-                createdAtMillis = now,
+                createdAtMillis = txMillis,
             )
         } else {
             null

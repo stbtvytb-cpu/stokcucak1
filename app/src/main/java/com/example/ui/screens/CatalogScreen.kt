@@ -164,7 +164,7 @@ fun CatalogScreen(
                     CatalogFilter.LOW_STOCK ->
                         item.effectiveStockStatus(calculatedFinishedKgLong) != StockHealthStatus.HEALTHY
                 }
-                matchesQuery && matchesFilter
+                snap.existedOnDay && matchesQuery && matchesFilter
             }
         }
     }
@@ -394,26 +394,28 @@ fun CatalogScreen(
                                         .clip(fluentCardShape(defaultRadius = 20.dp, fluentRadius = 8.dp)),
                                 )
                                 Text(
-                                    text = if (itemsState.data.isEmpty()) {
-                                        stringResource(R.string.empty_items_title)
-                                    } else {
-                                        "Barang Tidak Ditemukan"
+                                    text = when {
+                                        itemsState.data.isEmpty() -> stringResource(R.string.empty_items_title)
+                                        activeDayKey < todayKey && searchQuery.isBlank() && catalogFilter == CatalogFilter.ALL ->
+                                            "Belum Ada Barang pada Tanggal Ini"
+                                        else -> "Barang Tidak Ditemukan"
                                     },
                                     style = MaterialTheme.typography.titleMedium,
                                     color = MaterialTheme.colorScheme.onBackground,
                                     textAlign = TextAlign.Center,
                                 )
                                 Text(
-                                    text = if (itemsState.data.isEmpty()) {
-                                        stringResource(R.string.empty_items_desc)
-                                    } else {
-                                        "Ubah kata kunci pencarian, filter stok, atau tanggal."
+                                    text = when {
+                                        itemsState.data.isEmpty() -> stringResource(R.string.empty_items_desc)
+                                        activeDayKey < todayKey && searchQuery.isBlank() && catalogFilter == CatalogFilter.ALL ->
+                                            "Tambahkan stok bahan baku untuk ${formatTodayShortDate(activeDayKey)} atau pilih tanggal lain."
+                                        else -> "Ubah kata kunci pencarian, filter stok, atau tanggal."
                                     },
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     textAlign = TextAlign.Center,
                                 )
-                                if (itemsState.data.isEmpty()) {
+                                if (itemsState.data.isEmpty() || (activeDayKey < todayKey && searchQuery.isBlank() && catalogFilter == CatalogFilter.ALL)) {
                                     Button(
                                         onClick = onAddNewItem,
                                         shape = fluentControlShape(defaultRadius = 14.dp, fluentRadius = 6.dp),

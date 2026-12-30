@@ -204,6 +204,7 @@ class InventoryRepository(
         minStock: Long,
         price: Long,
         notes: String,
+        transactionDate: Timestamp?,
     ): Result<Unit> {
         var docPath = "users/$userId/items"
         return try {
@@ -227,6 +228,7 @@ class InventoryRepository(
             val itemRef = db.collection("users").document(uid).collection("items").document()
             docPath = itemRef.path
 
+            val createdAtValue = sanitizeClientTimestamp(transactionDate)
             val itemPayload = mapOf(
                 "userId" to uid,
                 "name" to cleanName,
@@ -236,7 +238,7 @@ class InventoryRepository(
                 "minStock" to minStock,
                 "price" to price,
                 "notes" to cleanNotes,
-                "createdAt" to FieldValue.serverTimestamp(),
+                "createdAt" to createdAtValue,
                 "updatedAt" to FieldValue.serverTimestamp(),
             )
 
@@ -259,7 +261,7 @@ class InventoryRepository(
                     "previousQty" to 0L,
                     "newQty" to quantity,
                     "note" to noteText,
-                    "createdAt" to FieldValue.serverTimestamp(),
+                    "createdAt" to createdAtValue,
                 )
                 batch.set(movementRef, movementPayload)
             }
@@ -1556,11 +1558,13 @@ class InventoryRepository(
                 return Result.success(0)
             }
 
+            val safeNowMillis = (System.currentTimeMillis() - 5_000L).coerceAtLeast(0L)
             val itemsCol = db.collection("users").document(uid).collection("items")
             localItems.chunked(400).forEach { chunk ->
                 val batch = db.batch()
                 chunk.forEach { item ->
                     val ref = itemsCol.document(item.id)
+                    val safeCreatedAtMillis = minOf(item.createdAtMillis, safeNowMillis).coerceAtLeast(0L)
                     batch.set(
                         ref,
                         mapOf(
@@ -1572,7 +1576,7 @@ class InventoryRepository(
                             "minStock" to item.minStock.coerceIn(0L, 1_000_000L),
                             "price" to item.price.coerceIn(0L, 100_000_000_000L),
                             "notes" to item.notes.trim().take(300),
-                            "createdAt" to FieldValue.serverTimestamp(),
+                            "createdAt" to Timestamp(Date(safeCreatedAtMillis)),
                             "updatedAt" to FieldValue.serverTimestamp(),
                         )
                     )
@@ -1580,7 +1584,6 @@ class InventoryRepository(
                 batch.commit().await()
             }
 
-            val safeNowMillis = (System.currentTimeMillis() - 5_000L).coerceAtLeast(0L)
             val existingItemIds = localItems.map { it.id }.toSet()
             val movementsCol = db.collection("users").document(uid).collection("movements")
             localMovements

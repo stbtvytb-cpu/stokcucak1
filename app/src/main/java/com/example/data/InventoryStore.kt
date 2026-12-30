@@ -24,6 +24,7 @@ interface InventoryStore {
         minStock: Long,
         price: Long,
         notes: String,
+        transactionDate: Timestamp? = null,
     ): Result<Unit>
 
     suspend fun updateItemDetails(

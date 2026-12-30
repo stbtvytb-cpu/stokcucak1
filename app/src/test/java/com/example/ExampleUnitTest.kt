@@ -838,9 +838,12 @@ class ExampleUnitTest {
 
     val items = listOf(liveRaw, liveFinished)
 
-    // Before creation (Dec 24): 0 sak, 0 kg
+    // Before creation (Dec 24): 0 sak, 0 kg, existedOnDay = false and not counted in summary
     val snap24 = calculateStockSnapshotForDay(items, movements, day24, sackWeightKg = 25, todayKey = day27, timeZone = utc)
     val raw24 = snap24.items.first { it.item.id == "raw_1" }
+    assertFalse(raw24.existedOnDay)
+    assertEquals(0, snap24.toInventorySummary().totalProducts)
+    assertEquals(0, snap24.outOfStockCount)
     assertEquals(0L, raw24.item.quantity)
     assertEquals(0.0, raw24.item.extraKg, 1e-6)
     assertEquals(0.0, snap24.rawTotalKg, 1e-6)
@@ -849,6 +852,8 @@ class ExampleUnitTest {
     // End of Dec 25: 9 sak + 17 kg = 242 kg, finished capacity = 302.5 kg
     val snap25 = calculateStockSnapshotForDay(items, movements, day25, sackWeightKg = 25, todayKey = day27, timeZone = utc)
     val raw25 = snap25.items.first { it.item.id == "raw_1" }
+    assertTrue(raw25.existedOnDay)
+    assertEquals(2, snap25.toInventorySummary().totalProducts)
     assertEquals(9L, raw25.item.quantity)
     assertEquals(17.0, raw25.item.extraKg, 1e-6)
     assertEquals(242.0, snap25.rawTotalKg, 1e-6)

@@ -96,6 +96,7 @@ import com.example.ui.components.StockAdjustDialog
 import androidx.compose.material3.HorizontalDivider
 import com.example.ui.theme.LocalInsideOverlayWindow
 import com.example.ui.theme.ThemeBackdropBox
+import com.example.ui.theme.fluentCardContainerColor
 import com.example.ui.theme.fluentCardShape
 import com.example.ui.theme.fluentControlShape
 import com.example.ui.theme.fluentDialogBorderModifier
@@ -105,6 +106,7 @@ import com.example.ui.theme.fluentDialogShape
 import com.example.ui.theme.fluentHairlineDividerColor
 import com.example.ui.theme.fluentSurfaceBorder
 import com.example.ui.theme.glassBlur
+import com.example.ui.theme.isDarkAppTheme
 import androidx.compose.material3.VerticalDivider
 import com.google.firebase.auth.FirebaseUser
 
@@ -929,11 +931,12 @@ fun StokKuApp(
             defaultMinStock = settings.defaultMinStock,
             useSackUnit = settings.useSackUnit,
             sackWeightKg = settings.sackWeightKg,
+            initialDayKey = selectedDayKey,
             onDismiss = {
                 showCreateForm = false
                 editingItem = null
             },
-            onSave = { name, sku, qty, extraKg, minStock, price, notes ->
+            onSave = { name, sku, qty, extraKg, minStock, price, notes, transactionDate ->
                 if (currentEdit == null) {
                     viewModel.createItem(
                         name = name,
@@ -943,6 +946,7 @@ fun StokKuApp(
                         minStock = minStock,
                         price = price,
                         notes = notes,
+                        transactionDate = transactionDate,
                         onComplete = { showCreateForm = false },
                     )
                 } else {
@@ -1113,6 +1117,7 @@ private fun OfflineAndSyncBanner(
     isSyncingLocal: Boolean,
     onSyncLocalNow: () -> Unit,
 ) {
+    val isDark = isDarkAppTheme()
     AnimatedVisibility(visible = !isLocalOfflineMode && (!isOnline || pendingWritesCount > 0 || localPendingSyncCount > 0)) {
         Column(
             modifier = Modifier
@@ -1124,7 +1129,11 @@ private fun OfflineAndSyncBanner(
                 val bannerShape = fluentCardShape(defaultRadius = 14.dp, fluentRadius = 8.dp)
                 Surface(
                     shape = bannerShape,
-                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.76f),
+                    color = if (isDark) {
+                        fluentCardContainerColor(MaterialTheme.colorScheme.surfaceContainer)
+                    } else {
+                        MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.76f)
+                    },
                     modifier = Modifier
                         .fillMaxWidth()
                         .fluentSurfaceBorder(bannerShape),
@@ -1148,7 +1157,7 @@ private fun OfflineAndSyncBanner(
                         Text(
                             text = text,
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                            color = if (isDark) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSecondaryContainer,
                         )
                     }
                 }
@@ -1156,7 +1165,11 @@ private fun OfflineAndSyncBanner(
                 val bannerShape = fluentCardShape(defaultRadius = 14.dp, fluentRadius = 8.dp)
                 Surface(
                     shape = bannerShape,
-                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.76f),
+                    color = if (isDark) {
+                        fluentCardContainerColor(MaterialTheme.colorScheme.surfaceContainer)
+                    } else {
+                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.76f)
+                    },
                     modifier = Modifier
                         .fillMaxWidth()
                         .fluentSurfaceBorder(bannerShape),
@@ -1175,7 +1188,7 @@ private fun OfflineAndSyncBanner(
                         Text(
                             text = "Menyinkronkan $pendingWritesCount perubahan ke cloud...",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            color = if (isDark) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onPrimaryContainer,
                         )
                     }
                 }
@@ -1185,7 +1198,11 @@ private fun OfflineAndSyncBanner(
                 val bannerShape = fluentCardShape(defaultRadius = 14.dp, fluentRadius = 8.dp)
                 Surface(
                     shape = bannerShape,
-                    color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.76f),
+                    color = if (isDark) {
+                        fluentCardContainerColor(MaterialTheme.colorScheme.surfaceContainer)
+                    } else {
+                        MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.76f)
+                    },
                     modifier = Modifier
                         .fillMaxWidth()
                         .fluentSurfaceBorder(bannerShape),
@@ -1204,7 +1221,7 @@ private fun OfflineAndSyncBanner(
                         Text(
                             text = "$localPendingSyncCount barang dari Mode Offline siap disinkronkan.",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onTertiaryContainer,
+                            color = if (isDark) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onTertiaryContainer,
                             modifier = Modifier.weight(1f),
                         )
                         FilledTonalButton(
