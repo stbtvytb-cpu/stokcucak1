@@ -86,7 +86,6 @@ import com.example.ui.theme.fluentSheetShape
 import com.example.ui.theme.fluentSurfaceBorder
 import com.example.ui.theme.glassBlur
 import com.example.ui.theme.glassTextFieldColors
-import com.example.ui.theme.isDarkAppTheme
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -808,20 +807,10 @@ fun EditMovementDialog(
                 ) {
                     when {
                         isSaleLinked -> {
-                            val isDark = isDarkAppTheme()
                             val noteShape = fluentCardShape(defaultRadius = 12.dp, fluentRadius = 6.dp)
                             Surface(
                                 shape = noteShape,
-                                color = if (isDark) {
-                                    fluentCardContainerColor(MaterialTheme.colorScheme.surfaceContainer)
-                                } else {
-                                    MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.68f)
-                                },
-                                border = if (isDark) {
-                                    BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.42f))
-                                } else {
-                                    null
-                                },
+                                color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.68f),
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .fluentSurfaceBorder(noteShape),
@@ -829,11 +818,7 @@ fun EditMovementDialog(
                                 Text(
                                     text = "Mutasi ini tercatat otomatis dari Penjualan. Untuk mengubah jumlah kg, edit transaksi di menu Penjualan. Di sini Anda dapat memperbarui catatan dan tanggal.",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = if (isDark) {
-                                        MaterialTheme.colorScheme.onSurfaceVariant
-                                    } else {
-                                        MaterialTheme.colorScheme.onSecondaryContainer
-                                    },
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
                                     modifier = Modifier.padding(12.dp),
                                 )
                             }
@@ -1414,25 +1399,11 @@ fun ManualRawRemainingStockDialog(
                 )
 
                 if (latestRemainingMovement != null && lastUsedKg != null) {
-                    val isDark = isDarkAppTheme()
                     val resetBannerShape = fluentCardShape(defaultRadius = 10.dp, fluentRadius = 6.dp)
                     Surface(
                         shape = resetBannerShape,
-                        color = if (isDark) {
-                            fluentCardContainerColor(MaterialTheme.colorScheme.surfaceContainer)
-                        } else {
-                            MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.72f)
-                        },
-                        contentColor = if (isDark) {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        } else {
-                            MaterialTheme.colorScheme.onSecondaryContainer
-                        },
-                        border = if (isDark) {
-                            BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.42f))
-                        } else {
-                            null
-                        },
+                        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.72f),
+                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                         modifier = Modifier
                             .fillMaxWidth()
                             .fluentSurfaceBorder(resetBannerShape),
@@ -1444,11 +1415,7 @@ fun ManualRawRemainingStockDialog(
                                 "Input sisa stok terakhir (-${formatKgDecimal(lastUsedKg)}). Ketuk Reset untuk kembali ke stok semula."
                             },
                             style = MaterialTheme.typography.bodySmall,
-                            color = if (isDark) {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            } else {
-                                MaterialTheme.colorScheme.onSecondaryContainer
-                            },
+                            color = MaterialTheme.colorScheme.onSecondaryContainer,
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                         )
                     }

@@ -64,7 +64,6 @@ import com.example.ui.theme.fluentDialogContainerColor
 import com.example.ui.theme.fluentDialogElevation
 import com.example.ui.theme.fluentDialogShape
 import com.example.ui.theme.glassBlur
-import com.example.ui.theme.isDarkAppTheme
 import androidx.compose.material3.DatePickerDefaults
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -153,13 +152,12 @@ fun TransactionDateField(
         isYesterday -> "Kemarin"
         else -> "Terdahulu"
     }
-    val isDark = isDarkAppTheme()
     val fieldShape = fluentCardShape(defaultRadius = 14.dp, fluentRadius = 8.dp)
     val rowShape = fluentControlShape(defaultRadius = 10.dp, fluentRadius = 6.dp)
 
     Surface(
         shape = fieldShape,
-        color = if (!isToday && !isDark) {
+        color = if (!isToday) {
             MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.48f)
         } else {
             fluentCardContainerColor(MaterialTheme.colorScheme.surfaceContainerLow)
@@ -167,7 +165,7 @@ fun TransactionDateField(
         border = BorderStroke(
             width = 1.dp,
             color = if (!isToday) {
-                MaterialTheme.colorScheme.secondary.copy(alpha = if (isDark) 0.42f else 0.5f)
+                MaterialTheme.colorScheme.secondary.copy(alpha = 0.5f)
             } else {
                 MaterialTheme.colorScheme.outlineVariant
             },
@@ -310,12 +308,11 @@ fun WorkingDateSelectorCard(
     val isYesterday = selectedDayKey == yesterdayKey
     val isPast = selectedDayKey < todayKey
 
-    val isDark = isDarkAppTheme()
     val selectorCardShape = fluentCardShape(defaultRadius = 18.dp, fluentRadius = 8.dp)
     Card(
         shape = selectorCardShape,
         colors = CardDefaults.cardColors(
-            containerColor = if (isPast && !isDark) {
+            containerColor = if (isPast) {
                 MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.42f)
             } else {
                 fluentCardContainerColor(MaterialTheme.colorScheme.surfaceContainerLow)
@@ -323,7 +320,7 @@ fun WorkingDateSelectorCard(
             contentColor = MaterialTheme.colorScheme.onSurface,
         ),
         border = if (isPast) {
-            BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = if (isDark) 0.42f else 0.55f))
+            BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.55f))
         } else {
             fluentCardBorder()
         },

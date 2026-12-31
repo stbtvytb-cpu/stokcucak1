@@ -101,7 +101,6 @@ import com.example.ui.theme.fluentCardBorder
 import com.example.ui.theme.fluentCardContainerColor
 import com.example.ui.theme.fluentHairlineDividerColor
 import com.example.ui.theme.glassBlur
-import com.example.ui.theme.isDarkAppTheme
 import com.google.firebase.Timestamp
 import kotlinx.coroutines.delay
 
@@ -969,11 +968,9 @@ private fun CalendarDayCell(
     tagPrefix: String = "calendar_day_",
     modifier: Modifier = Modifier,
 ) {
-    val isDark = isDarkAppTheme()
     val shape = fluentControlShape(defaultRadius = 14.dp, fluentRadius = 6.dp)
     val containerColor = when {
         isSelected -> MaterialTheme.colorScheme.primaryContainer
-        isToday && isDark -> MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.56f)
         isToday -> MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f)
         cell.inCurrentMonth -> Color.Transparent
         else -> MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.35f)

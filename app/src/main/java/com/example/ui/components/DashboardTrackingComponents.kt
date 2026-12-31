@@ -65,7 +65,6 @@ import com.example.ui.theme.fluentControlShape
 import com.example.ui.theme.fluentHairlineDividerColor
 import com.example.ui.theme.fluentSurfaceBorder
 import com.example.ui.theme.glassBlur
-import com.example.ui.theme.isDarkAppTheme
 import kotlin.math.abs
 
 @Composable
@@ -76,7 +75,6 @@ fun DashboardDaySummaryCard(
     salesCount: Int,
     modifier: Modifier = Modifier,
 ) {
-    val isDark = isDarkAppTheme()
     val isPast = selectedDayKey < todayKey
     val isSurplus = daySummary.profit >= 0L
 
@@ -84,7 +82,7 @@ fun DashboardDaySummaryCard(
     Card(
         shape = summaryCardShape,
         colors = CardDefaults.cardColors(
-            containerColor = if (isPast && !isDark) {
+            containerColor = if (isPast) {
                 MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.34f)
             } else {
                 fluentCardContainerColor(MaterialTheme.colorScheme.surfaceContainerLow)
@@ -92,7 +90,7 @@ fun DashboardDaySummaryCard(
             contentColor = MaterialTheme.colorScheme.onSurface,
         ),
         border = if (isPast) {
-            BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = if (isDark) 0.40f else 0.55f))
+            BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.55f))
         } else {
             fluentCardBorder()
         },
@@ -209,10 +207,10 @@ fun DashboardDaySummaryCard(
                     MaterialTheme.colorScheme.error
                 },
                 valueStyle = MaterialTheme.typography.displaySmall,
-                containerColor = when {
-                    isDark -> fluentCardContainerColor(MaterialTheme.colorScheme.surfaceContainer)
-                    isSurplus -> MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.40f)
-                    else -> MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.40f)
+                containerColor = if (isSurplus) {
+                    MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.40f)
+                } else {
+                    MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.40f)
                 },
             )
         }
@@ -245,12 +243,11 @@ fun DashboardDateTrackerCard(
         }
     }
 
-    val isDark = isDarkAppTheme()
     val trackerCardShape = fluentCardShape(defaultRadius = 22.dp, fluentRadius = 8.dp)
     Card(
         shape = trackerCardShape,
         colors = CardDefaults.cardColors(
-            containerColor = if (isPast && !isDark) {
+            containerColor = if (isPast) {
                 MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.34f)
             } else {
                 fluentCardContainerColor(MaterialTheme.colorScheme.surfaceContainerLow)
@@ -258,7 +255,7 @@ fun DashboardDateTrackerCard(
             contentColor = MaterialTheme.colorScheme.onSurface,
         ),
         border = if (isPast) {
-            BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = if (isDark) 0.40f else 0.55f))
+            BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.55f))
         } else {
             fluentCardBorder()
         },
@@ -277,7 +274,7 @@ fun DashboardDateTrackerCard(
             val navigatorShape = fluentControlShape(defaultRadius = 14.dp, fluentRadius = 6.dp)
             Surface(
                 shape = navigatorShape,
-                color = fluentCardContainerColor(MaterialTheme.colorScheme.surfaceContainer),
+                color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.52f),
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -365,13 +362,12 @@ fun DashboardDateTrackerCard(
 
                     val containerColor = when {
                         isSelected -> MaterialTheme.colorScheme.primary.copy(alpha = 0.88f)
-                        isCurrentToday && !isDark -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.58f)
-                        isCurrentToday -> fluentCardContainerColor(MaterialTheme.colorScheme.surfaceContainerHigh)
-                        else -> fluentCardContainerColor(MaterialTheme.colorScheme.surfaceContainer)
+                        isCurrentToday -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.58f)
+                        else -> MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.52f)
                     }
                     val contentColor = when {
                         isSelected -> MaterialTheme.colorScheme.onPrimary
-                        isCurrentToday && !isDark -> MaterialTheme.colorScheme.onPrimaryContainer
+                        isCurrentToday -> MaterialTheme.colorScheme.onPrimaryContainer
                         else -> MaterialTheme.colorScheme.onSurface
                     }
 
@@ -478,7 +474,7 @@ private fun SummaryMetricTile(
     valueColor: Color,
     valueStyle: TextStyle,
     modifier: Modifier = Modifier,
-    containerColor: Color = fluentCardContainerColor(MaterialTheme.colorScheme.surfaceContainer),
+    containerColor: Color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.56f),
 ) {
     val cellShape = fluentCardShape(defaultRadius = 16.dp, fluentRadius = 6.dp)
     Surface(
@@ -557,12 +553,11 @@ fun DayStockBreakdownCard(
     }
     val hasRawItems = sortedItems.any { !it.item.isFinishedGood }
 
-    val isDark = isDarkAppTheme()
     val cardShape = fluentCardShape(defaultRadius = 22.dp, fluentRadius = 8.dp)
     Card(
         shape = cardShape,
         colors = CardDefaults.cardColors(
-            containerColor = if (isPast && !isDark) {
+            containerColor = if (isPast) {
                 MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.34f)
             } else {
                 fluentCardContainerColor(MaterialTheme.colorScheme.surfaceContainerLow)
@@ -570,7 +565,7 @@ fun DayStockBreakdownCard(
             contentColor = MaterialTheme.colorScheme.onSurface,
         ),
         border = if (isPast) {
-            BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = if (isDark) 0.40f else 0.55f))
+            BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.55f))
         } else {
             fluentCardBorder()
         },

@@ -6,7 +6,6 @@ import com.example.ui.theme.fluentCardContainerColor
 import com.example.ui.theme.fluentCardShape
 import com.example.ui.theme.fluentControlShape
 import com.example.ui.theme.glassBlur
-import com.example.ui.theme.isDarkAppTheme
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -811,17 +810,15 @@ private fun SalesTableCard(
     val rowChromeWidth = 21.dp // start=12.dp + end=4.dp + 5 * 1.dp VerticalDivider
     val minTableWidth = nameMinWidth + priceMinWidth + qtyMinWidth + totalMinWidth + noteMinWidth + actionWidth + rowChromeWidth
 
-    val isDark = isDarkAppTheme()
-    val profitColor = when {
-        isDark && financialSummary.profit >= 0L -> MaterialTheme.colorScheme.tertiary
-        isDark -> MaterialTheme.colorScheme.error
-        financialSummary.profit >= 0L -> MaterialTheme.colorScheme.onTertiaryContainer
-        else -> MaterialTheme.colorScheme.onErrorContainer
+    val profitColor = if (financialSummary.profit >= 0L) {
+        MaterialTheme.colorScheme.onTertiaryContainer
+    } else {
+        MaterialTheme.colorScheme.onErrorContainer
     }
-    val profitContainerColor = when {
-        isDark -> MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.56f)
-        financialSummary.profit >= 0L -> MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.78f)
-        else -> MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.78f)
+    val profitContainerColor = if (financialSummary.profit >= 0L) {
+        MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.78f)
+    } else {
+        MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.78f)
     }
 
     val tableShape = fluentCardShape(defaultRadius = 18.dp)
@@ -854,13 +851,7 @@ private fun SalesTableCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(IntrinsicSize.Min)
-                        .background(
-                            if (isDark) {
-                                MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.62f)
-                            } else {
-                                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f)
-                            }
-                        )
+                        .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f))
                         .padding(start = 12.dp, end = 4.dp)
                         .testTag("sales_table_header"),
                     verticalAlignment = Alignment.CenterVertically,
@@ -1346,16 +1337,11 @@ private fun TableHeaderCell(
     modifier: Modifier,
     textAlign: TextAlign,
 ) {
-    val isDark = isDarkAppTheme()
     Text(
         text = text,
         style = MaterialTheme.typography.titleMedium,
         fontWeight = FontWeight.Bold,
-        color = if (isDark) {
-            MaterialTheme.colorScheme.onSurface
-        } else {
-            MaterialTheme.colorScheme.onPrimaryContainer
-        },
+        color = MaterialTheme.colorScheme.onPrimaryContainer,
         textAlign = textAlign,
         maxLines = 1,
         softWrap = false,

@@ -133,7 +133,6 @@ import com.example.ui.theme.WarmBackground
 import com.example.ui.theme.WarmSurfaceContainer
 import com.example.ui.theme.LocalInsideOverlayWindow
 import com.example.ui.theme.clearOnPress
-import com.example.ui.theme.isDarkAppTheme
 import com.example.ui.theme.fluentCardBorder
 import com.example.ui.theme.fluentCardContainerColor
 import com.example.ui.theme.fluentCardShape
@@ -1661,17 +1660,16 @@ private fun ThemeChoiceCard(
         ThemeMode.IMAGE -> Icons.Filled.Image
     }
 
-    val isDark = isDarkAppTheme()
     val choiceCardShape = fluentCardShape(defaultRadius = 18.dp)
     Card(
         shape = choiceCardShape,
         colors = CardDefaults.cardColors(
-            containerColor = when {
-                selected && isDark -> fluentCardContainerColor(MaterialTheme.colorScheme.surfaceContainerHigh)
-                selected -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.78f)
-                else -> fluentCardContainerColor(MaterialTheme.colorScheme.surfaceContainerLow)
+            containerColor = if (selected) {
+                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.78f)
+            } else {
+                fluentCardContainerColor(MaterialTheme.colorScheme.surfaceContainerLow)
             },
-            contentColor = if (selected && !isDark) {
+            contentColor = if (selected) {
                 MaterialTheme.colorScheme.onPrimaryContainer
             } else {
                 MaterialTheme.colorScheme.onSurface
@@ -2001,17 +1999,16 @@ private fun SackUnitSubMenu(
             }
 
             item {
-                val isDark = isDarkAppTheme()
                 val previewCardShape = fluentCardShape(defaultRadius = 20.dp)
                 Card(
                     shape = previewCardShape,
                     colors = CardDefaults.cardColors(
-                        containerColor = if (settings.useSackUnit && !isDark) {
+                        containerColor = if (settings.useSackUnit) {
                             MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.78f)
                         } else {
                             fluentCardContainerColor(MaterialTheme.colorScheme.surfaceContainerLow)
                         },
-                        contentColor = if (settings.useSackUnit && !isDark) {
+                        contentColor = if (settings.useSackUnit) {
                             MaterialTheme.colorScheme.onPrimaryContainer
                         } else {
                             MaterialTheme.colorScheme.onSurface

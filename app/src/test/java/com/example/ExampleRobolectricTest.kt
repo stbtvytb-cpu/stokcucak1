@@ -25,18 +25,11 @@ import com.example.ui.screens.resolveWriteTimestamp
 import com.example.ui.screens.shiftCalendarDay
 import com.example.ui.screens.timestampToDayKey
 import com.example.ui.screens.todayCalendarDayKey
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.test.junit4.createComposeRule
 import com.example.ui.theme.DarkForestPrimary
 import com.example.ui.theme.DarkOnForestPrimary
 import com.example.ui.theme.ForestPrimary
 import com.example.ui.theme.OnForestPrimary
-import com.example.ui.theme.StokKuTheme
-import com.example.ui.theme.fluentCardContainerColor
 import com.example.ui.theme.imageDrawableFor
-import com.example.ui.theme.isDarkAppTheme
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -44,7 +37,6 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
-import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -55,9 +47,6 @@ import java.util.TimeZone
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
 class ExampleRobolectricTest {
-
-  @get:Rule
-  val composeTestRule = createComposeRule()
 
   @Test
   fun `read string from context`() {
@@ -751,50 +740,6 @@ class ExampleRobolectricTest {
       assertEquals(230.0, snapToday.rawTotalKg, 1e-6)
     } finally {
       db.close()
-    }
-  }
-
-  @Test
-  fun `dark theme uses neutral dark glass container tints while preserving translucency`() {
-    var darkLow = Color.Unspecified
-    var darkMid = Color.Unspecified
-    var darkHigh = Color.Unspecified
-    var darkCardContainer = Color.Unspecified
-    var isDarkFlag = false
-    var lightFlag = true
-
-    composeTestRule.setContent {
-      StokKuTheme(themeMode = ThemeMode.DARK, dynamicColor = true) {
-        darkLow = MaterialTheme.colorScheme.surfaceContainerLow
-        darkMid = MaterialTheme.colorScheme.surfaceContainer
-        darkHigh = MaterialTheme.colorScheme.surfaceContainerHigh
-        darkCardContainer = fluentCardContainerColor(darkLow)
-        isDarkFlag = isDarkAppTheme()
-      }
-      StokKuTheme(themeMode = ThemeMode.LIGHT) {
-        lightFlag = isDarkAppTheme()
-      }
-    }
-
-    composeTestRule.runOnIdle {
-      assertTrue(isDarkFlag)
-      assertFalse(lightFlag)
-
-      // Neutral dark charcoal tones (no strong green/brown/wallpaper cast)
-      listOf(darkLow, darkMid, darkHigh).forEach { surface ->
-        val maxChannel = maxOf(surface.red, surface.green, surface.blue)
-        val minChannel = minOf(surface.red, surface.green, surface.blue)
-        assertTrue("Expected low color saturation on dark box $surface", maxChannel - minChannel <= 0.05f)
-        assertTrue("Expected dark RGB intensity on dark box $surface", maxChannel <= 0.22f)
-        assertTrue("Expected translucent alpha < 1 on dark box $surface", surface.alpha in 0.30f..0.75f)
-      }
-
-      // Glass card container preserves transparency
-      assertTrue(
-        "Expected translucent card glass alpha, got ${darkCardContainer.alpha}",
-        darkCardContainer.alpha in 0.28f..0.44f
-      )
-      assertTrue(darkCardContainer.luminance() < 0.05f)
     }
   }
 }

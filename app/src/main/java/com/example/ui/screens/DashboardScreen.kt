@@ -5,10 +5,8 @@ import com.example.ui.theme.fluentCardBorder
 import com.example.ui.theme.fluentCardContainerColor
 import com.example.ui.theme.fluentCardShape
 import com.example.ui.theme.fluentControlShape
-import com.example.ui.theme.fluentHairlineDividerColor
 import com.example.ui.theme.fluentSurfaceBorder
 import com.example.ui.theme.glassBlur
-import com.example.ui.theme.isDarkAppTheme
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -646,16 +644,14 @@ private fun WelcomeSummaryBanner(
             alpha = 0.46f,
             modifier = Modifier.matchParentSize(),
         )
-        val isDark = isDarkAppTheme()
-        val scrimColor = if (isDark) Color(0xFF0A0B0E) else Color(0xFF081220)
         Box(
             modifier = Modifier
                 .matchParentSize()
                 .background(
                     Brush.verticalGradient(
                         colors = listOf(
-                            scrimColor.copy(alpha = 0.48f),
-                            scrimColor.copy(alpha = 0.60f),
+                            Color(0xFF081220).copy(alpha = 0.44f),
+                            Color(0xFF081220).copy(alpha = 0.56f),
                         )
                     )
                 ),
@@ -779,41 +775,20 @@ private fun TodayRawUsageCard(
     dayLabel: String = "Hari Ini",
     onOpenRemainingStockInput: (() -> Unit)? = null,
 ) {
-    val isDark = isDarkAppTheme()
     val usageCardShape = fluentCardShape(defaultRadius = 24.dp, fluentRadius = 10.dp)
-    val contentPrimaryColor = if (isDark) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onPrimary
-    val contentSecondaryColor = if (isDark) {
-        MaterialTheme.colorScheme.onSurfaceVariant
-    } else {
-        MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.95f)
-    }
-    val dividerColor = if (isDark) {
-        fluentHairlineDividerColor()
-    } else {
-        MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.28f)
-    }
-    val cardBackgroundModifier = if (isDark) {
-        Modifier.background(
-            color = fluentCardContainerColor(MaterialTheme.colorScheme.surfaceContainerLow),
-            shape = usageCardShape,
-        )
-    } else {
-        Modifier.background(
-            brush = Brush.linearGradient(
-                colors = listOf(
-                    MaterialTheme.colorScheme.primary.copy(alpha = 0.80f),
-                    MaterialTheme.colorScheme.primary.copy(alpha = 0.66f),
-                )
-            ),
-            shape = usageCardShape,
-        )
-    }
-
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .fluentSurfaceBorder(usageCardShape)
-            .then(cardBackgroundModifier)
+            .background(
+                brush = Brush.linearGradient(
+                    colors = listOf(
+                        MaterialTheme.colorScheme.primary.copy(alpha = 0.80f),
+                        MaterialTheme.colorScheme.primary.copy(alpha = 0.66f),
+                    )
+                ),
+                shape = usageCardShape,
+            )
             .padding(20.dp)
             .testTag("dashboard_today_usage_card"),
     ) {
@@ -829,7 +804,7 @@ private fun TodayRawUsageCard(
                 Text(
                     text = "Bahan Baku Terpakai • $dayLabel",
                     style = MaterialTheme.typography.titleMedium,
-                    color = contentPrimaryColor,
+                    color = MaterialTheme.colorScheme.onPrimary,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
@@ -839,7 +814,7 @@ private fun TodayRawUsageCard(
                     TextButton(
                         onClick = onOpenRemainingStockInput,
                         colors = ButtonDefaults.textButtonColors(
-                            contentColor = contentPrimaryColor,
+                            contentColor = MaterialTheme.colorScheme.onPrimary,
                         ),
                         modifier = Modifier
                             .heightIn(min = 48.dp)
@@ -861,12 +836,14 @@ private fun TodayRawUsageCard(
                 Text(
                     text = "Belum ada bahan baku yang tercatat pada ${dayLabel.lowercase()}.",
                     style = MaterialTheme.typography.bodySmall,
-                    color = contentSecondaryColor,
+                    color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.94f),
                 )
             } else {
                 usageList.forEachIndexed { index, usage ->
                     if (index > 0) {
-                        HorizontalDivider(color = dividerColor)
+                        HorizontalDivider(
+                            color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.28f),
+                        )
                     }
                     val kgDisplay = if (usage.usedSacks > 0L && usage.remainingKg > 1e-6) {
                         usage.remainingKg
@@ -885,7 +862,7 @@ private fun TodayRawUsageCard(
                             Text(
                                 text = usage.itemName,
                                 style = MaterialTheme.typography.labelMedium,
-                                color = contentSecondaryColor,
+                                color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.95f),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f),
@@ -899,7 +876,7 @@ private fun TodayRawUsageCard(
                                         lineHeight = 24.sp,
                                     ),
                                     fontWeight = FontWeight.Bold,
-                                    color = contentPrimaryColor,
+                                    color = MaterialTheme.colorScheme.onPrimary,
                                     maxLines = 1,
                                 )
                             }
@@ -917,13 +894,13 @@ private fun TodayRawUsageCard(
                                     text = formatCompactNumber(usage.usedSacks),
                                     style = MaterialTheme.typography.headlineMedium,
                                     fontWeight = FontWeight.Bold,
-                                    color = contentPrimaryColor,
+                                    color = MaterialTheme.colorScheme.onPrimary,
                                     modifier = Modifier.alignByBaseline(),
                                 )
                                 Text(
                                     text = "sak",
                                     style = MaterialTheme.typography.titleSmall,
-                                    color = contentSecondaryColor,
+                                    color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.96f),
                                     modifier = Modifier.alignByBaseline(),
                                 )
                             }
@@ -931,7 +908,7 @@ private fun TodayRawUsageCard(
                             Text(
                                 text = "•",
                                 style = MaterialTheme.typography.titleMedium,
-                                color = contentPrimaryColor.copy(alpha = 0.72f),
+                                color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.78f),
                                 modifier = Modifier.padding(bottom = 2.dp),
                             )
 
@@ -943,13 +920,13 @@ private fun TodayRawUsageCard(
                                     text = formatKgValue(kgDisplay),
                                     style = MaterialTheme.typography.headlineMedium,
                                     fontWeight = FontWeight.Bold,
-                                    color = contentPrimaryColor,
+                                    color = MaterialTheme.colorScheme.onPrimary,
                                     modifier = Modifier.alignByBaseline(),
                                 )
                                 Text(
                                     text = "kg",
                                     style = MaterialTheme.typography.titleSmall,
-                                    color = contentSecondaryColor,
+                                    color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.96f),
                                     modifier = Modifier.alignByBaseline(),
                                 )
                             }
