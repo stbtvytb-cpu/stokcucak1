@@ -99,8 +99,10 @@ import com.example.ui.theme.fluentDialogElevation
 import com.example.ui.theme.fluentDialogShape
 import com.example.ui.theme.fluentCardBorder
 import com.example.ui.theme.fluentCardContainerColor
+import com.example.ui.theme.fluentGlassAlpha
 import com.example.ui.theme.fluentHairlineDividerColor
 import com.example.ui.theme.glassBlur
+import com.example.ui.theme.isDarkAppTheme
 import com.google.firebase.Timestamp
 import kotlinx.coroutines.delay
 
@@ -968,12 +970,15 @@ private fun CalendarDayCell(
     tagPrefix: String = "calendar_day_",
     modifier: Modifier = Modifier,
 ) {
+    val isDark = isDarkAppTheme()
     val shape = fluentControlShape(defaultRadius = 14.dp, fluentRadius = 6.dp)
     val containerColor = when {
+        isSelected && isDark -> fluentGlassAlpha(MaterialTheme.colorScheme.surfaceContainerHigh, 0.78f)
         isSelected -> MaterialTheme.colorScheme.primaryContainer
-        isToday -> MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f)
+        isToday && isDark -> fluentGlassAlpha(MaterialTheme.colorScheme.surfaceContainerHigh, 0.56f)
+        isToday -> fluentGlassAlpha(MaterialTheme.colorScheme.secondaryContainer, 0.55f)
         cell.inCurrentMonth -> Color.Transparent
-        else -> MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.35f)
+        else -> fluentGlassAlpha(MaterialTheme.colorScheme.surfaceContainer, 0.35f)
     }
     val borderModifier = when {
         isSelected -> Modifier.border(BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary), shape)
@@ -981,6 +986,7 @@ private fun CalendarDayCell(
         else -> Modifier
     }
     val textColor = when {
+        isSelected && isDark -> MaterialTheme.colorScheme.primary
         isSelected -> MaterialTheme.colorScheme.onPrimaryContainer
         !cell.inCurrentMonth -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
         cell.isSunday -> MaterialTheme.colorScheme.error
@@ -1228,11 +1234,20 @@ internal fun SelectedDayHeaderCard(
                 }
             }
 
+            val isDarkCalChips = isDarkAppTheme()
             val chipColors = FilterChipDefaults.filterChipColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.54f),
+                containerColor = fluentGlassAlpha(MaterialTheme.colorScheme.surfaceContainer, 0.54f),
                 labelColor = MaterialTheme.colorScheme.onSurface,
-                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.82f),
-                selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                selectedContainerColor = if (isDarkCalChips) {
+                    fluentGlassAlpha(MaterialTheme.colorScheme.surfaceContainerHigh, 0.78f)
+                } else {
+                    fluentGlassAlpha(MaterialTheme.colorScheme.primaryContainer, 0.82f)
+                },
+                selectedLabelColor = if (isDarkCalChips) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.onPrimaryContainer
+                },
             )
             Row(
                 modifier = Modifier

@@ -7,8 +7,10 @@ import com.example.ui.theme.fluentCardBorder
 import com.example.ui.theme.fluentCardContainerColor
 import com.example.ui.theme.fluentCardShape
 import com.example.ui.theme.fluentControlShape
+import com.example.ui.theme.fluentGlassAlpha
 import com.example.ui.theme.glassBlur
 import com.example.ui.theme.glassTextFieldColors
+import com.example.ui.theme.isDarkAppTheme
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -219,13 +221,26 @@ fun CatalogScreen(
                 .testTag("search_items_input"),
         )
 
+        val isDarkChips = isDarkAppTheme()
         val chipColors = FilterChipDefaults.filterChipColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.56f),
+            containerColor = fluentGlassAlpha(MaterialTheme.colorScheme.surfaceContainerLow, 0.56f),
             labelColor = MaterialTheme.colorScheme.onSurface,
             iconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.82f),
-            selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
-            selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            selectedContainerColor = if (isDarkChips) {
+                fluentGlassAlpha(MaterialTheme.colorScheme.surfaceContainerHigh, 0.78f)
+            } else {
+                fluentGlassAlpha(MaterialTheme.colorScheme.primaryContainer, 0.82f)
+            },
+            selectedLabelColor = if (isDarkChips) {
+                MaterialTheme.colorScheme.primary
+            } else {
+                MaterialTheme.colorScheme.onPrimaryContainer
+            },
+            selectedLeadingIconColor = if (isDarkChips) {
+                MaterialTheme.colorScheme.primary
+            } else {
+                MaterialTheme.colorScheme.onPrimaryContainer
+            },
         )
 
         Row(
@@ -530,14 +545,15 @@ private fun CatalogStockHeaderCard(
             alpha = 0.34f,
             modifier = Modifier.matchParentSize(),
         )
+        val scrimColor = if (isDarkAppTheme()) Color(0xFF0A0B0E) else Color(0xFF081220)
         Box(
             modifier = Modifier
                 .matchParentSize()
                 .background(
                     Brush.verticalGradient(
                         colors = listOf(
-                            Color(0xFF081220).copy(alpha = 0.36f),
-                            Color(0xFF081220).copy(alpha = 0.50f),
+                            scrimColor.copy(alpha = if (isDarkAppTheme()) 0.44f else 0.36f),
+                            scrimColor.copy(alpha = if (isDarkAppTheme()) 0.58f else 0.50f),
                         )
                     )
                 ),
@@ -715,7 +731,7 @@ private fun StockItemCard(
                 ) {
                     Surface(
                         shape = fluentControlShape(defaultRadius = 12.dp, fluentRadius = 6.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.56f),
+                        color = fluentGlassAlpha(MaterialTheme.colorScheme.surfaceContainerHigh, 0.56f),
                         modifier = Modifier.size(44.dp),
                     ) {
                         Box(contentAlignment = Alignment.Center) {
@@ -802,7 +818,7 @@ private fun StockItemCard(
                 if (item.isFinishedGood) {
                     Surface(
                         shape = fluentControlShape(defaultRadius = 12.dp, fluentRadius = 6.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.56f),
+                        color = fluentGlassAlpha(MaterialTheme.colorScheme.surfaceContainerHigh, 0.56f),
                     ) {
                         Text(
                             text = formatKgDecimal(calculatedFinishedKg),
@@ -815,7 +831,7 @@ private fun StockItemCard(
                 } else {
                     Surface(
                         shape = fluentControlShape(defaultRadius = 14.dp, fluentRadius = 6.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.56f),
+                        color = fluentGlassAlpha(MaterialTheme.colorScheme.surfaceContainerHigh, 0.56f),
                         contentColor = MaterialTheme.colorScheme.onSurface,
                     ) {
                         Row(

@@ -104,7 +104,9 @@ import com.example.ui.theme.fluentDialogElevation
 import com.example.ui.theme.fluentDialogShape
 import com.example.ui.theme.fluentHairlineDividerColor
 import com.example.ui.theme.fluentSurfaceBorder
+import com.example.ui.theme.fluentCardContainerColor
 import com.example.ui.theme.glassBlur
+import com.example.ui.theme.isDarkAppTheme
 import androidx.compose.material3.VerticalDivider
 import com.google.firebase.auth.FirebaseUser
 
@@ -428,10 +430,11 @@ fun StokKuApp(
                                 ),
                             ),
                         ) {
+                        val isDark = isDarkAppTheme()
                         val navBarColors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                            selectedIconColor = if (isDark) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onPrimaryContainer,
                             selectedTextColor = MaterialTheme.colorScheme.onSurface,
-                            indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                            indicatorColor = if (isDark) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.primaryContainer,
                             unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
                             unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -489,10 +492,11 @@ fun StokKuApp(
                                 ),
                             ),
                     ) {
+                        val isDarkRail = isDarkAppTheme()
                         val navRailColors = NavigationRailItemDefaults.colors(
-                            selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                            selectedIconColor = if (isDarkRail) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onPrimaryContainer,
                             selectedTextColor = MaterialTheme.colorScheme.onSurface,
-                            indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                            indicatorColor = if (isDarkRail) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.primaryContainer,
                             unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
                             unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -1116,6 +1120,7 @@ private fun OfflineAndSyncBanner(
     onSyncLocalNow: () -> Unit,
 ) {
     AnimatedVisibility(visible = !isLocalOfflineMode && (!isOnline || pendingWritesCount > 0 || localPendingSyncCount > 0)) {
+        val isDark = isDarkAppTheme()
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1126,7 +1131,11 @@ private fun OfflineAndSyncBanner(
                 val bannerShape = fluentCardShape(defaultRadius = 14.dp, fluentRadius = 8.dp)
                 Surface(
                     shape = bannerShape,
-                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.76f),
+                    color = if (isDark) {
+                        fluentCardContainerColor(MaterialTheme.colorScheme.surfaceContainerHigh)
+                    } else {
+                        MaterialTheme.colorScheme.secondaryContainer
+                    },
                     modifier = Modifier
                         .fillMaxWidth()
                         .fluentSurfaceBorder(bannerShape),
@@ -1150,7 +1159,11 @@ private fun OfflineAndSyncBanner(
                         Text(
                             text = text,
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                            color = if (isDark) {
+                                MaterialTheme.colorScheme.onSurface
+                            } else {
+                                MaterialTheme.colorScheme.onSecondaryContainer
+                            },
                         )
                     }
                 }
@@ -1158,7 +1171,11 @@ private fun OfflineAndSyncBanner(
                 val bannerShape = fluentCardShape(defaultRadius = 14.dp, fluentRadius = 8.dp)
                 Surface(
                     shape = bannerShape,
-                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.76f),
+                    color = if (isDark) {
+                        fluentCardContainerColor(MaterialTheme.colorScheme.surfaceContainerHigh)
+                    } else {
+                        MaterialTheme.colorScheme.primaryContainer
+                    },
                     modifier = Modifier
                         .fillMaxWidth()
                         .fluentSurfaceBorder(bannerShape),
@@ -1177,7 +1194,11 @@ private fun OfflineAndSyncBanner(
                         Text(
                             text = "Menyinkronkan $pendingWritesCount perubahan ke cloud...",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            color = if (isDark) {
+                                MaterialTheme.colorScheme.onSurface
+                            } else {
+                                MaterialTheme.colorScheme.onPrimaryContainer
+                            },
                         )
                     }
                 }
@@ -1187,7 +1208,11 @@ private fun OfflineAndSyncBanner(
                 val bannerShape = fluentCardShape(defaultRadius = 14.dp, fluentRadius = 8.dp)
                 Surface(
                     shape = bannerShape,
-                    color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.76f),
+                    color = if (isDark) {
+                        fluentCardContainerColor(MaterialTheme.colorScheme.surfaceContainerHigh)
+                    } else {
+                        MaterialTheme.colorScheme.tertiaryContainer
+                    },
                     modifier = Modifier
                         .fillMaxWidth()
                         .fluentSurfaceBorder(bannerShape),
@@ -1206,7 +1231,11 @@ private fun OfflineAndSyncBanner(
                         Text(
                             text = "$localPendingSyncCount barang dari Mode Offline siap disinkronkan.",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onTertiaryContainer,
+                            color = if (isDark) {
+                                MaterialTheme.colorScheme.onSurface
+                            } else {
+                                MaterialTheme.colorScheme.onTertiaryContainer
+                            },
                             modifier = Modifier.weight(1f),
                         )
                         FilledTonalButton(

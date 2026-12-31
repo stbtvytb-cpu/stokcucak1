@@ -1,6 +1,17 @@
 package com.example
 
 import android.content.Context
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.dp
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.AppSettings
@@ -13,10 +24,14 @@ import com.example.data.LocalStockItemEntity
 import com.example.data.LocalStockMovementEntity
 import com.example.data.MovementType
 import com.example.data.SettingsStore
+import com.example.data.StockItem
 import com.example.data.StokKuDatabase
 import com.example.data.StqBackupCodec
 import com.example.data.ThemeMode
+import com.example.data.UiState
+import com.example.ui.InventorySummary
 import com.example.ui.screens.CalendarDayKey
+import com.example.ui.screens.DashboardScreen
 import com.example.ui.screens.calculateStockSnapshotForDay
 import com.example.ui.screens.dayKeyRangeMillis
 import com.example.ui.screens.filterMovementsForDay
@@ -28,7 +43,13 @@ import com.example.ui.screens.todayCalendarDayKey
 import com.example.ui.theme.DarkForestPrimary
 import com.example.ui.theme.DarkOnForestPrimary
 import com.example.ui.theme.ForestPrimary
+import com.example.ui.theme.LocalGlassEnabled
+import com.example.ui.theme.LocalHazeState
 import com.example.ui.theme.OnForestPrimary
+import com.example.ui.theme.StokKuTheme
+import com.example.ui.theme.ThemeBackdropBox
+import com.example.ui.theme.fluentCardContainerColor
+import com.example.ui.theme.fluentGlassAlpha
 import com.example.ui.theme.imageDrawableFor
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -37,6 +58,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -47,6 +69,9 @@ import java.util.TimeZone
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
 class ExampleRobolectricTest {
+
+  @get:Rule
+  val composeTestRule = createComposeRule()
 
   @Test
   fun `read string from context`() {
@@ -741,5 +766,197 @@ class ExampleRobolectricTest {
     } finally {
       db.close()
     }
+  }
+
+  private fun assertNeutralDarkBoxColor(color: Color, expectedOpaque: Boolean) {
+    if (expectedOpaque) {
+      assertEquals("Expected opaque surface alpha", 1f, color.alpha, 0.001f)
+    } else {
+      assertTrue("Expected translucent glass alpha in 0.25..0.65 but was ${color.alpha}", color.alpha in 0.25f..0.65f)
+    }
+    val maxChannel = maxOf(color.red, color.green, color.blue)
+    val minChannel = minOf(color.red, color.green, color.blue)
+    assertTrue("Expected dark box channel <= 0.22f but was $maxChannel", maxChannel <= 0.22f)
+    assertTrue("Expected neutral gray/charcoal tint (spread <= 0.05f) but was ${maxChannel - minChannel}", (maxChannel - minChannel) <= 0.05f)
+  }
+
+  @Test
+  fun `Light and Dark modes disable glass blur and transparency while Dark keeps neutral charcoal boxes`() {
+    var darkGlassEnabled: Boolean? = null
+    var darkHazeNull = false
+    var darkCardColor = Color.Transparent
+    var darkLow = Color.Transparent
+    var darkContainer = Color.Transparent
+    var darkHigh = Color.Transparent
+    var darkSubSurface = Color.Transparent
+
+    var lightGlassEnabled: Boolean? = null
+    var lightHazeNull = false
+    var lightCardColor = Color.Transparent
+    var lightSubSurface = Color.Transparent
+
+    composeTestRule.setContent {
+      StokKuTheme(themeMode = ThemeMode.DARK, dynamicColor = true) {
+        ThemeBackdropBox(settings = AppSettings(themeMode = ThemeMode.DARK, dynamicColor = true)) {
+          darkGlassEnabled = LocalGlassEnabled.current
+          darkHazeNull = LocalHazeState.current == null
+          darkLow = MaterialTheme.colorScheme.surfaceContainerLow
+          darkContainer = MaterialTheme.colorScheme.surfaceContainer
+          darkHigh = MaterialTheme.colorScheme.surfaceContainerHigh
+          darkCardColor = fluentCardContainerColor(darkLow)
+          darkSubSurface = fluentGlassAlpha(darkContainer, 0.56f)
+        }
+      }
+      StokKuTheme(themeMode = ThemeMode.LIGHT, dynamicColor = false) {
+        ThemeBackdropBox(settings = AppSettings(themeMode = ThemeMode.LIGHT, dynamicColor = false)) {
+          lightGlassEnabled = LocalGlassEnabled.current
+          lightHazeNull = LocalHazeState.current == null
+          lightCardColor = fluentCardContainerColor(MaterialTheme.colorScheme.surfaceContainerLow)
+          lightSubSurface = fluentGlassAlpha(MaterialTheme.colorScheme.surfaceContainer, 0.56f)
+        }
+      }
+    }
+
+    composeTestRule.runOnIdle {
+      assertEquals(false, darkGlassEnabled)
+      assertTrue("Expected null HazeState in DARK mode", darkHazeNull)
+      assertNeutralDarkBoxColor(darkLow, expectedOpaque = true)
+      assertNeutralDarkBoxColor(darkContainer, expectedOpaque = true)
+      assertNeutralDarkBoxColor(darkHigh, expectedOpaque = true)
+      assertNeutralDarkBoxColor(darkCardColor, expectedOpaque = true)
+      assertNeutralDarkBoxColor(darkSubSurface, expectedOpaque = true)
+
+      assertEquals(false, lightGlassEnabled)
+      assertTrue("Expected null HazeState in LIGHT mode", lightHazeNull)
+      assertEquals(1f, lightCardColor.alpha, 0.001f)
+      assertEquals(1f, lightSubSurface.alpha, 0.001f)
+    }
+  }
+
+  @Test
+  fun `Gradient and Image modes keep glass blur active with neutral dark glass boxes`() {
+    var gradGlassEnabled: Boolean? = null
+    var gradHasHaze = false
+    var gradCardColor = Color.Transparent
+    var gradLow = Color.Transparent
+
+    var imgGlassEnabled: Boolean? = null
+    var imgHasHaze = false
+    var imgCardColor = Color.Transparent
+    var imgLow = Color.Transparent
+
+    composeTestRule.setContent {
+      StokKuTheme(themeMode = ThemeMode.GRADIENT, gradientPreset = GradientPreset.EMERALD_PINE) {
+        ThemeBackdropBox(settings = AppSettings(themeMode = ThemeMode.GRADIENT, gradientPreset = GradientPreset.EMERALD_PINE)) {
+          gradGlassEnabled = LocalGlassEnabled.current
+          gradHasHaze = LocalHazeState.current != null
+          gradLow = MaterialTheme.colorScheme.surfaceContainerLow
+          gradCardColor = fluentCardContainerColor(gradLow)
+        }
+      }
+      StokKuTheme(themeMode = ThemeMode.IMAGE, imagePreset = ImageBackgroundPreset.OCEAN_AMBER) {
+        ThemeBackdropBox(settings = AppSettings(themeMode = ThemeMode.IMAGE, imagePreset = ImageBackgroundPreset.OCEAN_AMBER)) {
+          imgGlassEnabled = LocalGlassEnabled.current
+          imgHasHaze = LocalHazeState.current != null
+          imgLow = MaterialTheme.colorScheme.surfaceContainerLow
+          imgCardColor = fluentCardContainerColor(imgLow)
+        }
+      }
+    }
+
+    composeTestRule.runOnIdle {
+      assertEquals(true, gradGlassEnabled)
+      assertTrue("Expected active HazeState in GRADIENT mode", gradHasHaze)
+      assertNeutralDarkBoxColor(gradLow, expectedOpaque = false)
+      assertTrue("Expected translucent glass card alpha in GRADIENT mode", gradCardColor.alpha in 0.28f..0.44f)
+
+      assertEquals(true, imgGlassEnabled)
+      assertTrue("Expected active HazeState in IMAGE mode", imgHasHaze)
+      assertNeutralDarkBoxColor(imgLow, expectedOpaque = false)
+      assertTrue("Expected translucent glass card alpha in IMAGE mode", imgCardColor.alpha in 0.28f..0.44f)
+    }
+  }
+
+  @Test
+  fun `Dashboard renders vertical date tracker on left of usage and summary cards and switches day`() {
+    val todayKey = todayCalendarDayKey()
+    val yesterdayKey = shiftCalendarDay(todayKey, -1)
+    var currentSelectedDay by mutableStateOf(todayKey)
+
+    val rawItem = StockItem(
+      id = "raw_1",
+      name = "Beras",
+      sku = "BRS-01",
+      quantity = 10L,
+      extraKg = 0.0,
+      minStock = 2L,
+      price = 300_000L,
+      notes = "",
+    )
+
+    composeTestRule.setContent {
+      StokKuTheme(themeMode = ThemeMode.LIGHT) {
+        DashboardScreen(
+          userName = "Budi",
+          itemsState = UiState.Success(listOf(rawItem)),
+          movementsState = UiState.Success(emptyList()),
+          summary = InventorySummary(totalProducts = 1, totalUnits = 10L, totalValue = 3_000_000L),
+          onAddNewItem = {},
+          onOpenCatalogLowStock = {},
+          onOpenHistory = {},
+          onQuickRestock = {},
+          onOpenItemDetail = {},
+          selectedDayKey = currentSelectedDay,
+          onSelectDayKey = { currentSelectedDay = it },
+        )
+      }
+    }
+
+    composeTestRule.waitForIdle()
+
+    val trackerBounds = composeTestRule.onNodeWithTag("dashboard_date_tracker_card").getBoundsInRoot()
+    val usageBounds = composeTestRule.onNodeWithTag("dashboard_today_usage_card").getBoundsInRoot()
+    val summaryBounds = composeTestRule.onNodeWithTag("dashboard_today_summary_card").getBoundsInRoot()
+
+    // Tracker is vertical (taller than wide) and sits cleanly to the left of both cards
+    assertTrue(
+      "Expected vertical tracker (height > width) but got $trackerBounds",
+      (trackerBounds.bottom - trackerBounds.top) > (trackerBounds.right - trackerBounds.left),
+    )
+    assertTrue(
+      "Expected tracker left of usage card ($trackerBounds vs $usageBounds)",
+      trackerBounds.right <= usageBounds.left,
+    )
+    assertTrue(
+      "Expected tracker left of summary card ($trackerBounds vs $summaryBounds)",
+      trackerBounds.right <= summaryBounds.left,
+    )
+    assertTrue(
+      "Expected usage card above summary card ($usageBounds vs $summaryBounds)",
+      usageBounds.bottom <= summaryBounds.top,
+    )
+    assertTrue(
+      "Expected tracker top (${trackerBounds.top}) aligned with usage top (${usageBounds.top})",
+      kotlin.math.abs((trackerBounds.top - usageBounds.top).value) <= 1f,
+    )
+    assertTrue(
+      "Expected tracker bottom (${trackerBounds.bottom}) aligned with summary bottom (${summaryBounds.bottom})",
+      kotlin.math.abs((trackerBounds.bottom - summaryBounds.bottom).value) <= 1f,
+    )
+
+    // Verify strip pills are ordered vertically from top to bottom and clicking switches selected day
+    val yesterdayTag = "dashboard_strip_day_${yesterdayKey.year}_${yesterdayKey.month0 + 1}_${yesterdayKey.day}"
+    val todayTag = "dashboard_strip_day_${todayKey.year}_${todayKey.month0 + 1}_${todayKey.day}"
+    val yesterdayBounds = composeTestRule.onNodeWithTag(yesterdayTag).getBoundsInRoot()
+    val todayPillBounds = composeTestRule.onNodeWithTag(todayTag).getBoundsInRoot()
+    assertTrue(
+      "Expected yesterday pill above today pill ($yesterdayBounds vs $todayPillBounds)",
+      yesterdayBounds.bottom <= todayPillBounds.top,
+    )
+
+    composeTestRule.onNodeWithTag("dashboard_today_summary_card").performScrollTo()
+    composeTestRule.onNodeWithTag(yesterdayTag).performScrollTo().performClick()
+    composeTestRule.waitForIdle()
+    assertEquals(yesterdayKey, currentSelectedDay)
   }
 }

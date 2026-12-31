@@ -58,6 +58,8 @@ import com.example.ui.theme.LocalInsideOverlayWindow
 import com.example.ui.theme.fluentCardBorder
 import com.example.ui.theme.fluentCardContainerColor
 import com.example.ui.theme.fluentCardShape
+import com.example.ui.theme.fluentGlassAlpha
+import com.example.ui.theme.isDarkAppTheme
 import com.example.ui.theme.fluentControlShape
 import com.example.ui.theme.fluentDialogBorderModifier
 import com.example.ui.theme.fluentDialogContainerColor
@@ -152,13 +154,14 @@ fun TransactionDateField(
         isYesterday -> "Kemarin"
         else -> "Terdahulu"
     }
+    val isDark = isDarkAppTheme()
     val fieldShape = fluentCardShape(defaultRadius = 14.dp, fluentRadius = 8.dp)
     val rowShape = fluentControlShape(defaultRadius = 10.dp, fluentRadius = 6.dp)
 
     Surface(
         shape = fieldShape,
-        color = if (!isToday) {
-            MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.48f)
+        color = if (!isToday && !isDark) {
+            fluentGlassAlpha(MaterialTheme.colorScheme.secondaryContainer, 0.48f)
         } else {
             fluentCardContainerColor(MaterialTheme.colorScheme.surfaceContainerLow)
         },
@@ -224,20 +227,21 @@ fun TransactionDateField(
                 }
                 Surface(
                     shape = fluentControlShape(defaultRadius = 8.dp, fluentRadius = 4.dp),
-                    color = if (!isToday) {
-                        MaterialTheme.colorScheme.secondary
-                    } else {
-                        MaterialTheme.colorScheme.primaryContainer
+                    color = when {
+                        isDark -> fluentGlassAlpha(MaterialTheme.colorScheme.surfaceContainerHigh, 0.72f)
+                        !isToday -> MaterialTheme.colorScheme.secondary
+                        else -> MaterialTheme.colorScheme.primaryContainer
                     },
                 ) {
                     Text(
                         text = dayBadge,
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.SemiBold,
-                        color = if (!isToday) {
-                            MaterialTheme.colorScheme.onSecondary
-                        } else {
-                            MaterialTheme.colorScheme.onPrimaryContainer
+                        color = when {
+                            isDark && !isToday -> MaterialTheme.colorScheme.secondary
+                            isDark -> MaterialTheme.colorScheme.primary
+                            !isToday -> MaterialTheme.colorScheme.onSecondary
+                            else -> MaterialTheme.colorScheme.onPrimaryContainer
                         },
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                     )
@@ -308,12 +312,13 @@ fun WorkingDateSelectorCard(
     val isYesterday = selectedDayKey == yesterdayKey
     val isPast = selectedDayKey < todayKey
 
+    val isDark = isDarkAppTheme()
     val selectorCardShape = fluentCardShape(defaultRadius = 18.dp, fluentRadius = 8.dp)
     Card(
         shape = selectorCardShape,
         colors = CardDefaults.cardColors(
-            containerColor = if (isPast) {
-                MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.42f)
+            containerColor = if (isPast && !isDark) {
+                fluentGlassAlpha(MaterialTheme.colorScheme.secondaryContainer, 0.42f)
             } else {
                 fluentCardContainerColor(MaterialTheme.colorScheme.surfaceContainerLow)
             },
@@ -421,10 +426,18 @@ fun WorkingDateSelectorCard(
             }
 
             val chipColors = FilterChipDefaults.filterChipColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                containerColor = fluentGlassAlpha(MaterialTheme.colorScheme.surfaceContainer, 0.56f),
                 labelColor = MaterialTheme.colorScheme.onSurface,
-                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                selectedContainerColor = if (isDark) {
+                    fluentGlassAlpha(MaterialTheme.colorScheme.surfaceContainerHigh, 0.78f)
+                } else {
+                    MaterialTheme.colorScheme.primaryContainer
+                },
+                selectedLabelColor = if (isDark) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.onPrimaryContainer
+                },
             )
 
             Row(

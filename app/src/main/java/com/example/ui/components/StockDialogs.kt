@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -84,8 +85,10 @@ import com.example.ui.theme.fluentSheetBorderModifier
 import com.example.ui.theme.fluentSheetContainerColor
 import com.example.ui.theme.fluentSheetShape
 import com.example.ui.theme.fluentSurfaceBorder
+import com.example.ui.theme.fluentGlassAlpha
 import com.example.ui.theme.glassBlur
 import com.example.ui.theme.glassTextFieldColors
+import com.example.ui.theme.isDarkAppTheme
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -564,17 +567,25 @@ fun StockAdjustDialog(
                     }
 
                     val previewShape = fluentCardShape(defaultRadius = 12.dp, fluentRadius = 6.dp)
+                    val isDark = isDarkAppTheme()
                     Surface(
                         shape = previewShape,
-                        color = if (projectedQty < 0) {
-                            MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.78f)
+                        color = if (projectedQty < 0 && !isDark) {
+                            fluentGlassAlpha(MaterialTheme.colorScheme.errorContainer, 0.78f)
+                        } else if (projectedQty < 0) {
+                            fluentCardContainerColor(MaterialTheme.colorScheme.surfaceContainerHigh)
                         } else {
                             fluentCardContainerColor(MaterialTheme.colorScheme.surfaceContainerLow)
                         },
-                    contentColor = if (projectedQty < 0) {
-                        MaterialTheme.colorScheme.onErrorContainer
-                    } else {
-                        MaterialTheme.colorScheme.onSurface
+                        border = if (projectedQty < 0 && isDark) {
+                            BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.65f))
+                        } else {
+                            null
+                        },
+                    contentColor = when {
+                        projectedQty < 0 && isDark -> MaterialTheme.colorScheme.error
+                        projectedQty < 0 -> MaterialTheme.colorScheme.onErrorContainer
+                        else -> MaterialTheme.colorScheme.onSurface
                     },
                     modifier = Modifier
                         .fillMaxWidth()
@@ -808,9 +819,19 @@ fun EditMovementDialog(
                     when {
                         isSaleLinked -> {
                             val noteShape = fluentCardShape(defaultRadius = 12.dp, fluentRadius = 6.dp)
+                            val isDark = isDarkAppTheme()
                             Surface(
                                 shape = noteShape,
-                                color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.68f),
+                                color = if (isDark) {
+                                    fluentCardContainerColor(MaterialTheme.colorScheme.surfaceContainerHigh)
+                                } else {
+                                    fluentGlassAlpha(MaterialTheme.colorScheme.secondaryContainer, 0.68f)
+                                },
+                                border = if (isDark) {
+                                    BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.55f))
+                                } else {
+                                    null
+                                },
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .fluentSurfaceBorder(noteShape),
@@ -818,7 +839,11 @@ fun EditMovementDialog(
                                 Text(
                                     text = "Mutasi ini tercatat otomatis dari Penjualan. Untuk mengubah jumlah kg, edit transaksi di menu Penjualan. Di sini Anda dapat memperbarui catatan dan tanggal.",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    color = if (isDark) {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    } else {
+                                        MaterialTheme.colorScheme.onSecondaryContainer
+                                    },
                                     modifier = Modifier.padding(12.dp),
                                 )
                             }
@@ -852,13 +877,21 @@ fun EditMovementDialog(
 
                             if (parsedUsedKg != null && projectedRemainingKg != null) {
                                 val exceeds = parsedUsedKg > restoredTotalKg + 1e-6
+                                val isDark = isDarkAppTheme()
                                 val kgPreviewShape = fluentCardShape(defaultRadius = 12.dp, fluentRadius = 6.dp)
                                 Surface(
                                     shape = kgPreviewShape,
-                                    color = if (exceeds) {
-                                        MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.78f)
+                                    color = if (exceeds && !isDark) {
+                                        fluentGlassAlpha(MaterialTheme.colorScheme.errorContainer, 0.78f)
+                                    } else if (exceeds) {
+                                        fluentCardContainerColor(MaterialTheme.colorScheme.surfaceContainerHigh)
                                     } else {
                                         fluentCardContainerColor(MaterialTheme.colorScheme.surfaceContainerLow)
+                                    },
+                                    border = if (exceeds && isDark) {
+                                        BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.65f))
+                                    } else {
+                                        null
                                     },
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -883,10 +916,10 @@ fun EditMovementDialog(
                                         },
                                         style = MaterialTheme.typography.titleSmall,
                                         fontWeight = FontWeight.Bold,
-                                        color = if (exceeds) {
-                                            MaterialTheme.colorScheme.onErrorContainer
-                                        } else {
-                                            MaterialTheme.colorScheme.primary
+                                        color = when {
+                                            exceeds && isDark -> MaterialTheme.colorScheme.error
+                                            exceeds -> MaterialTheme.colorScheme.onErrorContainer
+                                            else -> MaterialTheme.colorScheme.primary
                                         },
                                     )
                                 }
@@ -947,12 +980,20 @@ fun EditMovementDialog(
                         )
 
                         val sakPreviewShape = fluentCardShape(defaultRadius = 12.dp, fluentRadius = 6.dp)
+                        val isDark = isDarkAppTheme()
                         Surface(
                             shape = sakPreviewShape,
-                            color = if (projectedItemSak < 0L) {
-                                MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.78f)
+                            color = if (projectedItemSak < 0L && !isDark) {
+                                fluentGlassAlpha(MaterialTheme.colorScheme.errorContainer, 0.78f)
+                            } else if (projectedItemSak < 0L) {
+                                fluentCardContainerColor(MaterialTheme.colorScheme.surfaceContainerHigh)
                             } else {
                                 fluentCardContainerColor(MaterialTheme.colorScheme.surfaceContainerLow)
+                            },
+                            border = if (projectedItemSak < 0L && isDark) {
+                                BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.65f))
+                            } else {
+                                null
                             },
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -1292,17 +1333,25 @@ fun ManualRawRemainingStockDialog(
                 }
 
                 val remPreviewShape = fluentCardShape(defaultRadius = 12.dp, fluentRadius = 6.dp)
+                val isDark = isDarkAppTheme()
                 Surface(
                     shape = remPreviewShape,
-                    color = if (isExceedingCurrent) {
-                        MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.78f)
+                    color = if (isExceedingCurrent && !isDark) {
+                        fluentGlassAlpha(MaterialTheme.colorScheme.errorContainer, 0.78f)
+                    } else if (isExceedingCurrent) {
+                        fluentCardContainerColor(MaterialTheme.colorScheme.surfaceContainerHigh)
                     } else {
                         fluentCardContainerColor(MaterialTheme.colorScheme.surfaceContainerLow)
                     },
-                    contentColor = if (isExceedingCurrent) {
-                        MaterialTheme.colorScheme.onErrorContainer
+                    border = if (isExceedingCurrent && isDark) {
+                        BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.65f))
                     } else {
-                        MaterialTheme.colorScheme.onSurface
+                        null
+                    },
+                    contentColor = when {
+                        isExceedingCurrent && isDark -> MaterialTheme.colorScheme.error
+                        isExceedingCurrent -> MaterialTheme.colorScheme.onErrorContainer
+                        else -> MaterialTheme.colorScheme.onSurface
                     },
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1400,10 +1449,24 @@ fun ManualRawRemainingStockDialog(
 
                 if (latestRemainingMovement != null && lastUsedKg != null) {
                     val resetBannerShape = fluentCardShape(defaultRadius = 10.dp, fluentRadius = 6.dp)
+                    val isDarkBanner = isDarkAppTheme()
                     Surface(
                         shape = resetBannerShape,
-                        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.72f),
-                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                        color = if (isDarkBanner) {
+                            fluentCardContainerColor(MaterialTheme.colorScheme.surfaceContainerHigh)
+                        } else {
+                            fluentGlassAlpha(MaterialTheme.colorScheme.secondaryContainer, 0.72f)
+                        },
+                        border = if (isDarkBanner) {
+                            BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.55f))
+                        } else {
+                            null
+                        },
+                        contentColor = if (isDarkBanner) {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        } else {
+                            MaterialTheme.colorScheme.onSecondaryContainer
+                        },
                         modifier = Modifier
                             .fillMaxWidth()
                             .fluentSurfaceBorder(resetBannerShape),
@@ -1415,7 +1478,11 @@ fun ManualRawRemainingStockDialog(
                                 "Input sisa stok terakhir (-${formatKgDecimal(lastUsedKg)}). Ketuk Reset untuk kembali ke stok semula."
                             },
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                            color = if (isDarkBanner) {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            } else {
+                                MaterialTheme.colorScheme.onSecondaryContainer
+                            },
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                         )
                     }
@@ -1842,34 +1909,49 @@ private fun DetailMetric(label: String, value: String) {
 
 @Composable
 fun StockStatusBadge(status: StockHealthStatus) {
-    val (label, containerColor, contentColor) = when (status) {
-        StockHealthStatus.HEALTHY -> Triple(
+    val isDark = isDarkAppTheme()
+    val (label, lightContainer, lightContent, darkContent) = when (status) {
+        StockHealthStatus.HEALTHY -> Quad4(
             "Stok Aman",
             MaterialTheme.colorScheme.tertiaryContainer,
             MaterialTheme.colorScheme.onTertiaryContainer,
+            MaterialTheme.colorScheme.tertiary,
         )
-        StockHealthStatus.LOW_STOCK -> Triple(
+        StockHealthStatus.LOW_STOCK -> Quad4(
             "Stok Menipis",
             MaterialTheme.colorScheme.secondaryContainer,
             MaterialTheme.colorScheme.onSecondaryContainer,
+            MaterialTheme.colorScheme.secondary,
         )
-        StockHealthStatus.OUT_OF_STOCK -> Triple(
+        StockHealthStatus.OUT_OF_STOCK -> Quad4(
             "Stok Habis",
             MaterialTheme.colorScheme.errorContainer,
             MaterialTheme.colorScheme.onErrorContainer,
+            MaterialTheme.colorScheme.error,
         )
     }
     val badgeShape = fluentControlShape(defaultRadius = 10.dp, fluentRadius = 4.dp)
     Surface(
         shape = badgeShape,
-        color = containerColor.copy(alpha = 0.78f),
+        color = if (isDark) {
+            fluentGlassAlpha(MaterialTheme.colorScheme.surfaceContainerHigh, 0.72f)
+        } else {
+            fluentGlassAlpha(lightContainer, 0.78f)
+        },
         modifier = Modifier.glassBlur(shape = badgeShape),
     ) {
         Text(
             text = label,
             style = MaterialTheme.typography.labelMedium,
-            color = contentColor,
+            color = if (isDark) darkContent else lightContent,
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
         )
     }
 }
+
+private data class Quad4<A, B, C, D>(
+    val first: A,
+    val second: B,
+    val third: C,
+    val fourth: D,
+)

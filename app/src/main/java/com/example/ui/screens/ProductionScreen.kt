@@ -5,7 +5,9 @@ import com.example.ui.theme.fluentCardBorder
 import com.example.ui.theme.fluentCardContainerColor
 import com.example.ui.theme.fluentCardShape
 import com.example.ui.theme.fluentControlShape
+import com.example.ui.theme.fluentGlassAlpha
 import com.example.ui.theme.glassBlur
+import com.example.ui.theme.isDarkAppTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -128,15 +130,24 @@ fun ProductionScreen(
                         )
                         if (finishedItems.isNotEmpty()) {
                             val badgeShape = fluentControlShape(defaultRadius = 10.dp, fluentRadius = 4.dp)
+                            val isDark = isDarkAppTheme()
                             Surface(
                                 shape = badgeShape,
-                                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.78f),
+                                color = if (isDark) {
+                                    fluentGlassAlpha(MaterialTheme.colorScheme.surfaceContainerHigh, 0.72f)
+                                } else {
+                                    fluentGlassAlpha(MaterialTheme.colorScheme.primaryContainer, 0.78f)
+                                },
                                 modifier = Modifier.glassBlur(shape = badgeShape),
                             ) {
                                 Text(
                                     text = "${finishedItems.size} item",
                                     style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    color = if (isDark) {
+                                        MaterialTheme.colorScheme.onSurface
+                                    } else {
+                                        MaterialTheme.colorScheme.onPrimaryContainer
+                                    },
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                                 )
                             }
@@ -216,7 +227,7 @@ fun ProductionScreen(
                             ) {
                                 Surface(
                                     shape = CircleShape,
-                                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.56f),
+                                    color = fluentGlassAlpha(MaterialTheme.colorScheme.surfaceContainerHigh, 0.56f),
                                     modifier = Modifier.size(58.dp),
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {

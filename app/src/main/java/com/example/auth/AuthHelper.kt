@@ -72,7 +72,9 @@ import com.example.ui.theme.fluentCardContainerColor
 import com.example.ui.theme.fluentCardElevation
 import com.example.ui.theme.fluentCardShape
 import com.example.ui.theme.fluentControlShape
+import com.example.ui.theme.fluentGlassAlpha
 import com.example.ui.theme.glassBlur
+import com.example.ui.theme.isDarkAppTheme
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
@@ -394,10 +396,19 @@ fun AuthScreen(
 
             AnimatedVisibility(visible = errorMessage != null) {
                 val errorShape = fluentCardShape(defaultRadius = 14.dp, fluentRadius = 8.dp)
+                val isDark = isDarkAppTheme()
                 Surface(
                     shape = errorShape,
-                    color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.72f),
-                    border = fluentCardBorder(),
+                    color = if (isDark) {
+                        fluentCardContainerColor(MaterialTheme.colorScheme.surfaceContainerHigh)
+                    } else {
+                        fluentGlassAlpha(MaterialTheme.colorScheme.errorContainer, 0.72f)
+                    },
+                    border = if (isDark) {
+                        androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.65f))
+                    } else {
+                        fluentCardBorder()
+                    },
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(bottom = 14.dp)
@@ -406,7 +417,11 @@ fun AuthScreen(
                     Text(
                         text = errorMessage.orEmpty(),
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onErrorContainer,
+                        color = if (isDark) {
+                            MaterialTheme.colorScheme.error
+                        } else {
+                            MaterialTheme.colorScheme.onErrorContainer
+                        },
                         modifier = Modifier.padding(14.dp),
                     )
                 }

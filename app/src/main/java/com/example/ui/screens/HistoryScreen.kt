@@ -11,7 +11,9 @@ import com.example.ui.theme.fluentDialogBorderModifier
 import com.example.ui.theme.fluentDialogContainerColor
 import com.example.ui.theme.fluentDialogElevation
 import com.example.ui.theme.fluentDialogShape
+import com.example.ui.theme.fluentGlassAlpha
 import com.example.ui.theme.glassBlur
+import com.example.ui.theme.isDarkAppTheme
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -142,13 +144,26 @@ fun HistoryScreen(
     val itemsById = remember(items) { items.associateBy { it.id } }
 
     Column(modifier = modifier.fillMaxSize()) {
+        val isDarkChips = isDarkAppTheme()
         val chipColors = FilterChipDefaults.filterChipColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.56f),
+            containerColor = fluentGlassAlpha(MaterialTheme.colorScheme.surfaceContainerLow, 0.56f),
             labelColor = MaterialTheme.colorScheme.onSurface,
             iconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.82f),
-            selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
-            selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            selectedContainerColor = if (isDarkChips) {
+                fluentGlassAlpha(MaterialTheme.colorScheme.surfaceContainerHigh, 0.78f)
+            } else {
+                fluentGlassAlpha(MaterialTheme.colorScheme.primaryContainer, 0.82f)
+            },
+            selectedLabelColor = if (isDarkChips) {
+                MaterialTheme.colorScheme.primary
+            } else {
+                MaterialTheme.colorScheme.onPrimaryContainer
+            },
+            selectedLeadingIconColor = if (isDarkChips) {
+                MaterialTheme.colorScheme.primary
+            } else {
+                MaterialTheme.colorScheme.onPrimaryContainer
+            },
         )
         Row(
             modifier = Modifier
@@ -565,7 +580,11 @@ private fun HistoryMovementCard(
         ) {
             Surface(
                 shape = CircleShape,
-                color = bgColor.copy(alpha = 0.62f),
+                color = if (isDarkAppTheme()) {
+                    fluentGlassAlpha(MaterialTheme.colorScheme.surfaceContainerHigh, 0.72f)
+                } else {
+                    fluentGlassAlpha(bgColor, 0.62f)
+                },
                 modifier = Modifier.size(42.dp),
             ) {
                 Box(contentAlignment = Alignment.Center) {

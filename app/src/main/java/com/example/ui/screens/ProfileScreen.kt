@@ -102,8 +102,10 @@ import com.example.ui.theme.fluentControlShape
 import com.example.ui.theme.fluentSheetBorderModifier
 import com.example.ui.theme.fluentSheetContainerColor
 import com.example.ui.theme.fluentSheetShape
+import com.example.ui.theme.fluentGlassAlpha
 import com.example.ui.theme.glassBlur
 import com.example.ui.theme.glassTextFieldColors
+import com.example.ui.theme.isDarkAppTheme
 import com.google.firebase.auth.FirebaseUser
 import kotlinx.coroutines.launch
 import java.io.File
@@ -339,7 +341,7 @@ fun ProfileScreen(
                         ) {
                             Surface(
                                 shape = fluentControlShape(defaultRadius = 12.dp, fluentRadius = 6.dp),
-                                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.56f),
+                                color = fluentGlassAlpha(MaterialTheme.colorScheme.surfaceContainerHigh, 0.56f),
                                 modifier = Modifier.size(40.dp),
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
@@ -573,20 +575,29 @@ private fun ProfileHeroCard(
         .joinToString("") { it.take(1).uppercase() }
         .ifBlank { "SK" }
 
+    val isDark = isDarkAppTheme()
     val heroShape = fluentCardShape(defaultRadius = 24.dp, fluentRadius = 10.dp)
+    val heroBgModifier = if (isDark) {
+        Modifier.background(
+            color = fluentCardContainerColor(MaterialTheme.colorScheme.surfaceContainerLow),
+            shape = heroShape,
+        )
+    } else {
+        Modifier.background(
+            Brush.linearGradient(
+                colors = listOf(
+                    fluentGlassAlpha(MaterialTheme.colorScheme.primaryContainer, 0.72f),
+                    fluentGlassAlpha(MaterialTheme.colorScheme.surfaceContainerHigh, 0.62f),
+                )
+            ),
+            shape = heroShape,
+        )
+    }
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .glassBlur(shape = heroShape)
-            .background(
-                Brush.linearGradient(
-                    colors = listOf(
-                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f),
-                        MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.62f),
-                    )
-                ),
-                shape = heroShape,
-            )
+            .then(heroBgModifier)
             .border(border = fluentCardBorder(), shape = heroShape)
             .padding(20.dp)
             .testTag("profile_hero_card"),
@@ -647,7 +658,7 @@ private fun ProfileHeroCard(
 
                     Surface(
                         shape = CircleShape,
-                        color = MaterialTheme.colorScheme.secondaryContainer,
+                        color = if (isDark) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.secondaryContainer,
                         border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.surface),
                         modifier = Modifier
                             .align(Alignment.BottomEnd)
@@ -657,7 +668,7 @@ private fun ProfileHeroCard(
                             Icon(
                                 imageVector = Icons.Filled.CameraAlt,
                                 contentDescription = "Ganti foto profil",
-                                tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                tint = if (isDark) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSecondaryContainer,
                                 modifier = Modifier.size(14.dp),
                             )
                         }
@@ -679,19 +690,19 @@ private fun ProfileHeroCard(
                     Text(
                         text = displayBusinessName,
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        color = if (isDark) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onPrimaryContainer,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                     Surface(
                         shape = fluentControlShape(defaultRadius = 8.dp, fluentRadius = 4.dp),
-                        color = MaterialTheme.colorScheme.secondaryContainer,
+                        color = if (isDark) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.secondaryContainer,
                     ) {
                         Text(
                             text = displayRole,
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                            color = if (isDark) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSecondaryContainer,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
                         )
                     }
@@ -829,7 +840,7 @@ private fun ProfileDetailRow(
     ) {
         Surface(
             shape = fluentControlShape(defaultRadius = 12.dp, fluentRadius = 6.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.56f),
+            color = fluentGlassAlpha(MaterialTheme.colorScheme.surfaceContainerHigh, 0.56f),
             modifier = Modifier.size(38.dp),
         ) {
             Box(contentAlignment = Alignment.Center) {

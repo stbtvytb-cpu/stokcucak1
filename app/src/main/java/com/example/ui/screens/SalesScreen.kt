@@ -5,7 +5,9 @@ import com.example.ui.theme.fluentCardBorder
 import com.example.ui.theme.fluentCardContainerColor
 import com.example.ui.theme.fluentCardShape
 import com.example.ui.theme.fluentControlShape
+import com.example.ui.theme.fluentGlassAlpha
 import com.example.ui.theme.glassBlur
+import com.example.ui.theme.isDarkAppTheme
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -224,12 +226,13 @@ fun SalesScreen(
                             modifier = Modifier.testTag("sales_header"),
                         )
                         val badgeShape = fluentControlShape(defaultRadius = 10.dp, fluentRadius = 6.dp)
+                        val isDark = isDarkAppTheme()
                         Surface(
                             shape = badgeShape,
-                            color = if (activeDayKey < todayKey) {
-                                MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.78f)
-                            } else {
-                                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.78f)
+                            color = when {
+                                isDark -> fluentGlassAlpha(MaterialTheme.colorScheme.surfaceContainerHigh, 0.72f)
+                                activeDayKey < todayKey -> fluentGlassAlpha(MaterialTheme.colorScheme.secondaryContainer, 0.78f)
+                                else -> fluentGlassAlpha(MaterialTheme.colorScheme.primaryContainer, 0.78f)
                             },
                             modifier = Modifier.glassBlur(shape = badgeShape),
                         ) {
@@ -241,10 +244,10 @@ fun SalesScreen(
                             Text(
                                 text = badgeLabel,
                                 style = MaterialTheme.typography.labelMedium,
-                                color = if (activeDayKey < todayKey) {
-                                    MaterialTheme.colorScheme.onSecondaryContainer
-                                } else {
-                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                color = when {
+                                    isDark -> MaterialTheme.colorScheme.onSurface
+                                    activeDayKey < todayKey -> MaterialTheme.colorScheme.onSecondaryContainer
+                                    else -> MaterialTheme.colorScheme.onPrimaryContainer
                                 },
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                             )
@@ -810,15 +813,17 @@ private fun SalesTableCard(
     val rowChromeWidth = 21.dp // start=12.dp + end=4.dp + 5 * 1.dp VerticalDivider
     val minTableWidth = nameMinWidth + priceMinWidth + qtyMinWidth + totalMinWidth + noteMinWidth + actionWidth + rowChromeWidth
 
-    val profitColor = if (financialSummary.profit >= 0L) {
-        MaterialTheme.colorScheme.onTertiaryContainer
-    } else {
-        MaterialTheme.colorScheme.onErrorContainer
+    val isDark = isDarkAppTheme()
+    val profitColor = when {
+        isDark && financialSummary.profit >= 0L -> MaterialTheme.colorScheme.tertiary
+        isDark -> MaterialTheme.colorScheme.error
+        financialSummary.profit >= 0L -> MaterialTheme.colorScheme.onTertiaryContainer
+        else -> MaterialTheme.colorScheme.onErrorContainer
     }
-    val profitContainerColor = if (financialSummary.profit >= 0L) {
-        MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.78f)
-    } else {
-        MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.78f)
+    val profitContainerColor = when {
+        isDark -> fluentGlassAlpha(MaterialTheme.colorScheme.surfaceContainerHigh, 0.72f)
+        financialSummary.profit >= 0L -> fluentGlassAlpha(MaterialTheme.colorScheme.tertiaryContainer, 0.78f)
+        else -> fluentGlassAlpha(MaterialTheme.colorScheme.errorContainer, 0.78f)
     }
 
     val tableShape = fluentCardShape(defaultRadius = 18.dp)
@@ -847,11 +852,16 @@ private fun SalesTableCard(
                     .horizontalScroll(horizontalScrollState)
                     .width(tableWidth),
             ) {
+                val headerBgColor = if (isDark) {
+                    fluentGlassAlpha(MaterialTheme.colorScheme.surfaceContainerHigh, 0.68f)
+                } else {
+                    fluentGlassAlpha(MaterialTheme.colorScheme.primaryContainer, 0.72f)
+                }
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(IntrinsicSize.Min)
-                        .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f))
+                        .background(headerBgColor)
                         .padding(start = 12.dp, end = 4.dp)
                         .testTag("sales_table_header"),
                     verticalAlignment = Alignment.CenterVertically,
@@ -912,7 +922,7 @@ private fun SalesTableCard(
                     preparedSales.forEachIndexed { index, row ->
                         val sale = row.sale
                         val rowBackground = if (index % 2 == 1) {
-                            MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.44f)
+                            fluentGlassAlpha(MaterialTheme.colorScheme.surfaceContainer, 0.44f)
                         } else {
                             Color.Transparent
                         }
@@ -1028,7 +1038,7 @@ private fun SalesTableCard(
                         noteWidth = noteWidth,
                         actionWidth = actionWidth,
                         cellDividerColor = cellDividerColor,
-                        backgroundColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.62f),
+                        backgroundColor = fluentGlassAlpha(MaterialTheme.colorScheme.surfaceContainerHigh, 0.62f),
                         nameFontWeight = FontWeight.Bold,
                         qtyFontWeight = FontWeight.Bold,
                         totalFontWeight = FontWeight.Bold,
@@ -1100,7 +1110,7 @@ private fun SalesTableCard(
                             actionWidth = actionWidth,
                             cellDividerColor = cellDividerColor,
                             rowModifier = Modifier.testTag("sales_raw_usage_card"),
-                            backgroundColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.48f),
+                            backgroundColor = fluentGlassAlpha(MaterialTheme.colorScheme.surfaceContainer, 0.48f),
                             nameFontWeight = FontWeight.Bold,
                             qtyFontWeight = FontWeight.Bold,
                             totalFontWeight = FontWeight.Bold,
@@ -1175,7 +1185,7 @@ private fun SalesTableCard(
                     actionWidth = actionWidth,
                     cellDividerColor = cellDividerColor,
                     rowModifier = Modifier.testTag("sales_expenses_box"),
-                    backgroundColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.48f),
+                    backgroundColor = fluentGlassAlpha(MaterialTheme.colorScheme.surfaceContainer, 0.48f),
                     nameFontWeight = FontWeight.Bold,
                     totalFontWeight = FontWeight.Bold,
                     totalColor = MaterialTheme.colorScheme.secondary,
@@ -1341,7 +1351,11 @@ private fun TableHeaderCell(
         text = text,
         style = MaterialTheme.typography.titleMedium,
         fontWeight = FontWeight.Bold,
-        color = MaterialTheme.colorScheme.onPrimaryContainer,
+        color = if (isDarkAppTheme()) {
+            MaterialTheme.colorScheme.onSurface
+        } else {
+            MaterialTheme.colorScheme.onPrimaryContainer
+        },
         textAlign = textAlign,
         maxLines = 1,
         softWrap = false,

@@ -5,8 +5,11 @@ import com.example.ui.theme.fluentCardBorder
 import com.example.ui.theme.fluentCardContainerColor
 import com.example.ui.theme.fluentCardShape
 import com.example.ui.theme.fluentControlShape
+import com.example.ui.theme.fluentGlassAlpha
+import com.example.ui.theme.fluentHairlineDividerColor
 import com.example.ui.theme.fluentSurfaceBorder
 import com.example.ui.theme.glassBlur
+import com.example.ui.theme.isDarkAppTheme
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -23,6 +26,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -193,15 +199,29 @@ fun DashboardScreen(
                 contentAlignment = Alignment.Center,
             ) {
                 val errorShape = fluentCardShape(defaultRadius = 20.dp, fluentRadius = 8.dp)
+                val isDark = isDarkAppTheme()
                 Surface(
                     shape = errorShape,
-                    color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.72f),
+                    color = if (isDark) {
+                        fluentCardContainerColor(MaterialTheme.colorScheme.surfaceContainerHigh)
+                    } else {
+                        fluentGlassAlpha(MaterialTheme.colorScheme.errorContainer, 0.72f)
+                    },
+                    border = if (isDark) {
+                        BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.65f))
+                    } else {
+                        null
+                    },
                     modifier = Modifier.fluentSurfaceBorder(errorShape),
                 ) {
                     Text(
                         text = itemsState.message,
                         style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onErrorContainer,
+                        color = if (isDark) {
+                            MaterialTheme.colorScheme.error
+                        } else {
+                            MaterialTheme.colorScheme.onErrorContainer
+                        },
                         modifier = Modifier.padding(20.dp),
                     )
                 }
@@ -361,32 +381,44 @@ fun DashboardScreen(
                 }
 
                 item {
-                    TodayRawUsageCard(
-                        usageList = trackedDayRawUsage,
-                        dayLabel = relativeDayLabel,
-                        onOpenRemainingStockInput = if (rawItems.isNotEmpty()) {
-                            { showRemainingStockDialog = true }
-                        } else {
-                            null
+                    SideBySideMatchedHeightRow(
+                        leftWidth = 68.dp,
+                        horizontalSpacing = 10.dp,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("dashboard_tracker_and_summary_row"),
+                        leftContent = {
+                            DashboardDateTrackerCard(
+                                selectedDayKey = safeSelectedDayKey,
+                                todayKey = todayKey,
+                                dayBuckets = calendarBuckets,
+                                onSelectDayKey = ::selectCalendarDay,
+                                modifier = Modifier.fillMaxSize(),
+                            )
                         },
-                    )
-                }
+                        rightContent = {
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                TodayRawUsageCard(
+                                    usageList = trackedDayRawUsage,
+                                    dayLabel = relativeDayLabel,
+                                    onOpenRemainingStockInput = if (rawItems.isNotEmpty()) {
+                                        { showRemainingStockDialog = true }
+                                    } else {
+                                        null
+                                    },
+                                )
 
-                item {
-                    DashboardDaySummaryCard(
-                        selectedDayKey = safeSelectedDayKey,
-                        todayKey = todayKey,
-                        daySummary = trackedDayFinancialSummary,
-                        salesCount = trackedDaySales.size,
-                    )
-                }
-
-                item {
-                    DashboardDateTrackerCard(
-                        selectedDayKey = safeSelectedDayKey,
-                        todayKey = todayKey,
-                        dayBuckets = calendarBuckets,
-                        onSelectDayKey = ::selectCalendarDay,
+                                DashboardDaySummaryCard(
+                                    selectedDayKey = safeSelectedDayKey,
+                                    todayKey = todayKey,
+                                    daySummary = trackedDayFinancialSummary,
+                                    salesCount = trackedDaySales.size,
+                                )
+                            }
+                        },
                     )
                 }
 
@@ -600,6 +632,46 @@ fun DashboardScreen(
 }
 
 @Composable
+private fun SideBySideMatchedHeightRow(
+    leftWidth: Dp,
+    horizontalSpacing: Dp,
+    modifier: Modifier = Modifier,
+    leftContent: @Composable () -> Unit,
+    rightContent: @Composable () -> Unit,
+) {
+    Layout(
+        contents = listOf(leftContent, rightContent),
+        modifier = modifier,
+    ) { (leftMeasurables, rightMeasurables), constraints ->
+        val leftWidthPx = leftWidth.roundToPx().coerceAtMost(constraints.maxWidth)
+        val spacingPx = horizontalSpacing.roundToPx()
+        val rightMaxWidthPx = (constraints.maxWidth - leftWidthPx - spacingPx).coerceAtLeast(0)
+
+        val rightConstraints = Constraints(
+            minWidth = rightMaxWidthPx,
+            maxWidth = rightMaxWidthPx,
+            minHeight = 0,
+            maxHeight = constraints.maxHeight,
+        )
+        val rightPlaceables = rightMeasurables.map { it.measure(rightConstraints) }
+        val totalHeight = rightPlaceables.maxOfOrNull { it.height }
+            ?.coerceIn(constraints.minHeight, constraints.maxHeight)
+            ?: constraints.minHeight
+
+        val leftConstraints = Constraints.fixed(
+            width = leftWidthPx,
+            height = totalHeight,
+        )
+        val leftPlaceables = leftMeasurables.map { it.measure(leftConstraints) }
+
+        layout(constraints.maxWidth, totalHeight) {
+            leftPlaceables.forEach { it.placeRelative(0, 0) }
+            rightPlaceables.forEach { it.placeRelative(leftWidthPx + spacingPx, 0) }
+        }
+    }
+}
+
+@Composable
 private fun WelcomeSummaryBanner(
     userName: String,
     items: List<StockItem>,
@@ -644,14 +716,15 @@ private fun WelcomeSummaryBanner(
             alpha = 0.46f,
             modifier = Modifier.matchParentSize(),
         )
+        val scrimColor = if (isDarkAppTheme()) Color(0xFF0A0B0E) else Color(0xFF081220)
         Box(
             modifier = Modifier
                 .matchParentSize()
                 .background(
                     Brush.verticalGradient(
                         colors = listOf(
-                            Color(0xFF081220).copy(alpha = 0.44f),
-                            Color(0xFF081220).copy(alpha = 0.56f),
+                            scrimColor.copy(alpha = if (isDarkAppTheme()) 0.50f else 0.44f),
+                            scrimColor.copy(alpha = if (isDarkAppTheme()) 0.64f else 0.56f),
                         )
                     )
                 ),
@@ -775,22 +848,40 @@ private fun TodayRawUsageCard(
     dayLabel: String = "Hari Ini",
     onOpenRemainingStockInput: (() -> Unit)? = null,
 ) {
+    val isDark = isDarkAppTheme()
     val usageCardShape = fluentCardShape(defaultRadius = 24.dp, fluentRadius = 10.dp)
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
+    val usageContainerModifier = if (isDark) {
+        Modifier
+            .fluentSurfaceBorder(usageCardShape)
+            .background(
+                color = fluentCardContainerColor(MaterialTheme.colorScheme.surfaceContainerLow),
+                shape = usageCardShape,
+            )
+    } else {
+        Modifier
             .fluentSurfaceBorder(usageCardShape)
             .background(
                 brush = Brush.linearGradient(
                     colors = listOf(
-                        MaterialTheme.colorScheme.primary.copy(alpha = 0.80f),
-                        MaterialTheme.colorScheme.primary.copy(alpha = 0.66f),
+                        fluentGlassAlpha(MaterialTheme.colorScheme.primary, 0.80f),
+                        fluentGlassAlpha(MaterialTheme.colorScheme.primary, 0.66f),
                     )
                 ),
                 shape = usageCardShape,
             )
-            .padding(20.dp)
-            .testTag("dashboard_today_usage_card"),
+    }
+    val titleColor = if (isDark) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onPrimary
+    val labelColor = if (isDark) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.95f)
+    val numberColor = if (isDark) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onPrimary
+    val dividerColor = if (isDark) fluentHairlineDividerColor() else MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.28f)
+    val buttonContentColor = if (isDark) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onPrimary
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(usageContainerModifier)
+            .testTag("dashboard_today_usage_card")
+            .padding(16.dp),
     ) {
         Column(
             modifier = Modifier.fillMaxWidth(),
@@ -804,17 +895,18 @@ private fun TodayRawUsageCard(
                 Text(
                     text = "Bahan Baku Terpakai • $dayLabel",
                     style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onPrimary,
+                    color = titleColor,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
                 if (onOpenRemainingStockInput != null) {
-                    Spacer(Modifier.width(8.dp))
+                    Spacer(Modifier.width(6.dp))
                     TextButton(
                         onClick = onOpenRemainingStockInput,
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
                         colors = ButtonDefaults.textButtonColors(
-                            contentColor = MaterialTheme.colorScheme.onPrimary,
+                            contentColor = buttonContentColor,
                         ),
                         modifier = Modifier
                             .heightIn(min = 48.dp)
@@ -836,14 +928,12 @@ private fun TodayRawUsageCard(
                 Text(
                     text = "Belum ada bahan baku yang tercatat pada ${dayLabel.lowercase()}.",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.94f),
+                    color = labelColor,
                 )
             } else {
                 usageList.forEachIndexed { index, usage ->
                     if (index > 0) {
-                        HorizontalDivider(
-                            color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.28f),
-                        )
+                        HorizontalDivider(color = dividerColor)
                     }
                     val kgDisplay = if (usage.usedSacks > 0L && usage.remainingKg > 1e-6) {
                         usage.remainingKg
@@ -862,7 +952,7 @@ private fun TodayRawUsageCard(
                             Text(
                                 text = usage.itemName,
                                 style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.95f),
+                                color = labelColor,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f),
@@ -876,7 +966,7 @@ private fun TodayRawUsageCard(
                                         lineHeight = 24.sp,
                                     ),
                                     fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onPrimary,
+                                    color = titleColor,
                                     maxLines = 1,
                                 )
                             }
@@ -894,13 +984,13 @@ private fun TodayRawUsageCard(
                                     text = formatCompactNumber(usage.usedSacks),
                                     style = MaterialTheme.typography.headlineMedium,
                                     fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onPrimary,
+                                    color = numberColor,
                                     modifier = Modifier.alignByBaseline(),
                                 )
                                 Text(
                                     text = "sak",
                                     style = MaterialTheme.typography.titleSmall,
-                                    color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.96f),
+                                    color = labelColor,
                                     modifier = Modifier.alignByBaseline(),
                                 )
                             }
@@ -908,7 +998,7 @@ private fun TodayRawUsageCard(
                             Text(
                                 text = "•",
                                 style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.78f),
+                                color = labelColor.copy(alpha = 0.78f),
                                 modifier = Modifier.padding(bottom = 2.dp),
                             )
 
@@ -920,13 +1010,13 @@ private fun TodayRawUsageCard(
                                     text = formatKgValue(kgDisplay),
                                     style = MaterialTheme.typography.headlineMedium,
                                     fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onPrimary,
+                                    color = numberColor,
                                     modifier = Modifier.alignByBaseline(),
                                 )
                                 Text(
                                     text = "kg",
                                     style = MaterialTheme.typography.titleSmall,
-                                    color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.96f),
+                                    color = labelColor,
                                     modifier = Modifier.alignByBaseline(),
                                 )
                             }

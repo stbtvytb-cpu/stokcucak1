@@ -63,6 +63,8 @@ import com.example.ui.screens.dayKeyToTransactionTimestamp
 import com.example.ui.screens.rememberCurrentDayKey
 import com.example.ui.screens.resolveWriteTimestamp
 import com.example.ui.screens.timestampToDayKey
+import com.example.ui.theme.fluentGlassAlpha
+import com.example.ui.theme.isDarkAppTheme
 import com.example.ui.screens.todayCalendarDayKey
 import com.google.firebase.Timestamp
 import com.example.ui.theme.LocalInsideOverlayWindow
@@ -328,11 +330,21 @@ fun SaleFormSheet(
                     )
                 }
 
+                val isDark = isDarkAppTheme()
                 val totalPreviewShape = fluentCardShape(defaultRadius = 14.dp, fluentRadius = 8.dp)
+                val totalContentColor = if (isDark) {
+                    MaterialTheme.colorScheme.onSurface
+                } else {
+                    MaterialTheme.colorScheme.onPrimaryContainer
+                }
                 Surface(
                     shape = totalPreviewShape,
-                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.78f),
-                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    color = if (isDark) {
+                        fluentGlassAlpha(MaterialTheme.colorScheme.surfaceContainerHigh, 0.72f)
+                    } else {
+                        fluentGlassAlpha(MaterialTheme.colorScheme.primaryContainer, 0.78f)
+                    },
+                    contentColor = totalContentColor,
                     modifier = Modifier
                         .fillMaxWidth()
                         .fluentSurfaceBorder(totalPreviewShape),
@@ -351,20 +363,20 @@ fun SaleFormSheet(
                             Text(
                                 text = "Total Penjualan",
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                color = totalContentColor,
                             )
                             Text(
                                 text = if (computedTotal != null) formatRupiah(computedTotal) else "Melebihi batas",
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                color = if (isDark) MaterialTheme.colorScheme.primary else totalContentColor,
                             )
                         }
                         if (parsedQty > 0L) {
                             Text(
                                 text = "Mengambil ${formatKgDecimal(rawUsedPreviewKg)} dari bahan baku",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.94f),
+                                color = totalContentColor.copy(alpha = 0.94f),
                             )
                         }
                     }

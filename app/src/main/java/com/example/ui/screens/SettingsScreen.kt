@@ -141,8 +141,10 @@ import com.example.ui.theme.fluentDialogBorderModifier
 import com.example.ui.theme.fluentDialogContainerColor
 import com.example.ui.theme.fluentDialogElevation
 import com.example.ui.theme.fluentDialogShape
+import com.example.ui.theme.fluentGlassAlpha
 import com.example.ui.theme.glassBlur
 import com.example.ui.theme.glassTextFieldColors
+import com.example.ui.theme.isDarkAppTheme
 import com.example.ui.theme.gradientColorsFor
 import com.example.ui.theme.gradientGlowColorFor
 import com.example.ui.theme.imageDrawableFor
@@ -1345,6 +1347,21 @@ private fun ManualPrimaryColorCard(
                 }
             }
 
+            val isDarkChips = isDarkAppTheme()
+            val primaryChipColors = FilterChipDefaults.filterChipColors(
+                containerColor = fluentGlassAlpha(MaterialTheme.colorScheme.surfaceContainer, 0.56f),
+                labelColor = MaterialTheme.colorScheme.onSurface,
+                selectedContainerColor = if (isDarkChips) {
+                    fluentGlassAlpha(MaterialTheme.colorScheme.surfaceContainerHigh, 0.78f)
+                } else {
+                    fluentGlassAlpha(MaterialTheme.colorScheme.primaryContainer, 0.82f)
+                },
+                selectedLabelColor = if (isDarkChips) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.onPrimaryContainer
+                },
+            )
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -1353,12 +1370,7 @@ private fun ManualPrimaryColorCard(
                     selected = manualColorArgb == null,
                     onClick = { onSelectColor(null) },
                     label = { Text("Otomatis") },
-                    colors = FilterChipDefaults.filterChipColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.56f),
-                        labelColor = MaterialTheme.colorScheme.onSurface,
-                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.82f),
-                        selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    ),
+                    colors = primaryChipColors,
                     modifier = Modifier.testTag("primary_color_auto_chip"),
                 )
                 FilterChip(
@@ -1373,12 +1385,7 @@ private fun ManualPrimaryColorCard(
                         )
                     },
                     label = { Text("Atur Sendiri") },
-                    colors = FilterChipDefaults.filterChipColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.56f),
-                        labelColor = MaterialTheme.colorScheme.onSurface,
-                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.82f),
-                        selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    ),
+                    colors = primaryChipColors,
                     modifier = Modifier.testTag("primary_color_custom_button"),
                 )
             }
@@ -1660,19 +1667,19 @@ private fun ThemeChoiceCard(
         ThemeMode.IMAGE -> Icons.Filled.Image
     }
 
+    val isDark = isDarkAppTheme()
     val choiceCardShape = fluentCardShape(defaultRadius = 18.dp)
     Card(
         shape = choiceCardShape,
         colors = CardDefaults.cardColors(
-            containerColor = if (selected) {
-                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.78f)
-            } else {
-                fluentCardContainerColor(MaterialTheme.colorScheme.surfaceContainerLow)
+            containerColor = when {
+                selected && isDark -> fluentCardContainerColor(MaterialTheme.colorScheme.surfaceContainerHigh)
+                selected -> fluentGlassAlpha(MaterialTheme.colorScheme.primaryContainer, 0.78f)
+                else -> fluentCardContainerColor(MaterialTheme.colorScheme.surfaceContainerLow)
             },
-            contentColor = if (selected) {
-                MaterialTheme.colorScheme.onPrimaryContainer
-            } else {
-                MaterialTheme.colorScheme.onSurface
+            contentColor = when {
+                selected && !isDark -> MaterialTheme.colorScheme.onPrimaryContainer
+                else -> MaterialTheme.colorScheme.onSurface
             },
         ),
         border = BorderStroke(
@@ -1959,11 +1966,20 @@ private fun SackUnitSubMenu(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                        val isDarkUnitChips = isDarkAppTheme()
                         val chipColors = FilterChipDefaults.filterChipColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.56f),
+                            containerColor = fluentGlassAlpha(MaterialTheme.colorScheme.surfaceContainer, 0.56f),
                             labelColor = MaterialTheme.colorScheme.onSurface,
-                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.82f),
-                            selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                            selectedContainerColor = if (isDarkUnitChips) {
+                                fluentGlassAlpha(MaterialTheme.colorScheme.surfaceContainerHigh, 0.78f)
+                            } else {
+                                fluentGlassAlpha(MaterialTheme.colorScheme.primaryContainer, 0.82f)
+                            },
+                            selectedLabelColor = if (isDarkUnitChips) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onPrimaryContainer
+                            },
                         )
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1999,16 +2015,17 @@ private fun SackUnitSubMenu(
             }
 
             item {
+                val isDarkUnit = isDarkAppTheme()
                 val previewCardShape = fluentCardShape(defaultRadius = 20.dp)
                 Card(
                     shape = previewCardShape,
                     colors = CardDefaults.cardColors(
-                        containerColor = if (settings.useSackUnit) {
-                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.78f)
-                        } else {
-                            fluentCardContainerColor(MaterialTheme.colorScheme.surfaceContainerLow)
+                        containerColor = when {
+                            settings.useSackUnit && isDarkUnit -> fluentCardContainerColor(MaterialTheme.colorScheme.surfaceContainerHigh)
+                            settings.useSackUnit -> fluentGlassAlpha(MaterialTheme.colorScheme.primaryContainer, 0.78f)
+                            else -> fluentCardContainerColor(MaterialTheme.colorScheme.surfaceContainerLow)
                         },
-                        contentColor = if (settings.useSackUnit) {
+                        contentColor = if (settings.useSackUnit && !isDarkUnit) {
                             MaterialTheme.colorScheme.onPrimaryContainer
                         } else {
                             MaterialTheme.colorScheme.onSurface
@@ -2040,7 +2057,7 @@ private fun SackUnitSubMenu(
                         Text(
                             text = "10 sak = ${formatTotalWeightKg(10L, settings.sackWeightKg)} • 100 sak = ${formatTotalWeightKg(100L, settings.sackWeightKg)}",
                             style = MaterialTheme.typography.bodySmall,
-                            color = if (settings.useSackUnit) {
+                            color = if (settings.useSackUnit && !isDarkUnit) {
                                 MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.92f)
                             } else {
                                 MaterialTheme.colorScheme.onSurfaceVariant
@@ -2179,11 +2196,20 @@ private fun InventoryPrefsSubMenu(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                        val isDarkPrefsChips = isDarkAppTheme()
                         val chipColors = FilterChipDefaults.filterChipColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.56f),
+                            containerColor = fluentGlassAlpha(MaterialTheme.colorScheme.surfaceContainer, 0.56f),
                             labelColor = MaterialTheme.colorScheme.onSurface,
-                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.82f),
-                            selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                            selectedContainerColor = if (isDarkPrefsChips) {
+                                fluentGlassAlpha(MaterialTheme.colorScheme.surfaceContainerHigh, 0.78f)
+                            } else {
+                                fluentGlassAlpha(MaterialTheme.colorScheme.primaryContainer, 0.82f)
+                            },
+                            selectedLabelColor = if (isDarkPrefsChips) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onPrimaryContainer
+                            },
                         )
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
