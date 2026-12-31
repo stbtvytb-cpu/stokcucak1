@@ -41,6 +41,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -59,6 +61,7 @@ import com.example.data.extractSaleFinishedKg
 import com.example.data.extractSaleManualNote
 import com.example.data.roundKgValue
 import com.example.ui.screens.CalendarDayKey
+import com.example.ui.screens.CalendarDayKeySaver
 import com.example.ui.screens.dayKeyToTransactionTimestamp
 import com.example.ui.screens.rememberCurrentDayKey
 import com.example.ui.screens.resolveWriteTimestamp
@@ -95,20 +98,26 @@ fun SaleFormSheet(
     onConfirm: (item: StockItem, quantity: Long, unitPrice: Long, note: String, transactionDate: Timestamp?) -> Unit,
 ) {
     val todayKey = rememberCurrentDayKey()
-    var selectedDayKey by remember(initialDayKey) {
+    var selectedDayKey by rememberSaveable(
+        initialDayKey.year,
+        initialDayKey.month0,
+        initialDayKey.day,
+        stateSaver = CalendarDayKeySaver,
+    ) {
         mutableStateOf(if (initialDayKey > todayKey) todayKey else initialDayKey)
     }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    var selectedItem by remember(finishedItems) {
-        mutableStateOf(finishedItems.firstOrNull())
+    var selectedItemId by rememberSaveable {
+        mutableStateOf(finishedItems.firstOrNull()?.id.orEmpty())
     }
-    var dropdownExpanded by remember { mutableStateOf(false) }
-    var quantityText by remember { mutableStateOf("1") }
-    var unitPriceText by remember(selectedItem?.id) {
+    val selectedItem = finishedItems.firstOrNull { it.id == selectedItemId } ?: finishedItems.firstOrNull()
+    var dropdownExpanded by rememberSaveable { mutableStateOf(false) }
+    var quantityText by rememberSaveable { mutableStateOf("1") }
+    var unitPriceText by rememberSaveable(selectedItem?.id) {
         mutableStateOf(selectedItem?.price?.toString() ?: "0")
     }
-    var note by remember { mutableStateOf("") }
-    var validationError by remember { mutableStateOf<String?>(null) }
+    var note by rememberSaveable { mutableStateOf("") }
+    var validationError by rememberSaveable { mutableStateOf<String?>(null) }
 
     val calculatedFinishedKg = calculateFinishedStockKgExact(totalRawKg)
     val maxSellableKg = calculateFinishedStockKgLong(totalRawKg)
@@ -230,7 +239,7 @@ fun SaleFormSheet(
                                     }
                                 },
                                 onClick = {
-                                    selectedItem = item
+                                    selectedItemId = item.id
                                     unitPriceText = item.price.toString()
                                     dropdownExpanded = false
                                     validationError = null
@@ -483,14 +492,26 @@ fun QuickSalePriceDialog(
     onConfirm: (unitPrices: List<Long>, transactionDate: Timestamp?) -> Unit,
 ) {
     val todayKey = rememberCurrentDayKey()
-    var selectedDayKey by remember(item.id, initialDayKey) {
+    var selectedDayKey by rememberSaveable(
+        item.id,
+        initialDayKey.year,
+        initialDayKey.month0,
+        initialDayKey.day,
+        stateSaver = CalendarDayKeySaver,
+    ) {
         mutableStateOf(if (initialDayKey > todayKey) todayKey else initialDayKey)
     }
-    var priceText by remember(item.id) {
+    var priceText by rememberSaveable(item.id) {
         mutableStateOf(if (item.price > 0L) item.price.toString() else "")
     }
-    var queuedPrices by remember(item.id) { mutableStateOf<List<Long>>(emptyList()) }
-    var validationError by remember { mutableStateOf<String?>(null) }
+    var queuedPrices by rememberSaveable(
+        item.id,
+        stateSaver = Saver<List<Long>, LongArray>(
+            save = { it.toLongArray() },
+            restore = { it.toList() },
+        ),
+    ) { mutableStateOf(emptyList()) }
+    var validationError by rememberSaveable(item.id) { mutableStateOf<String?>(null) }
 
     val queuedBreakdowns = remember(queuedPrices, item.price) {
         queuedPrices.map { calculateQuickSaleBreakdown(it, item.price) }
@@ -752,7 +773,9 @@ fun EditSaleDialog(
         val saleDay = timestampToDayKey(sale.createdAt) ?: todayKey
         if (saleDay > todayKey) todayKey else saleDay
     }
-    var selectedDayKey by remember(sale.id) { mutableStateOf(initialDayKey) }
+    var selectedDayKey by rememberSaveable(sale.id, stateSaver = CalendarDayKeySaver) {
+        mutableStateOf(initialDayKey)
+    }
     val initialFinishedKg = remember(sale.id) { extractSaleFinishedKg(sale) }
     val initialManualNote = remember(sale.id) { extractSaleManualNote(sale) }
     val initialUnitPrice = remember(sale.id, linkedItemUnitPrice) {
@@ -769,13 +792,13 @@ fun EditSaleDialog(
         }
     }
 
-    var quantityText by remember(sale.id) {
+    var quantityText by rememberSaveable(sale.id) {
         mutableStateOf(formatKgForEditField(initialFinishedKg))
     }
-    var unitPriceText by remember(sale.id) { mutableStateOf(initialUnitPrice.toString()) }
-    var totalPriceText by remember(sale.id) { mutableStateOf(sale.totalPrice.toString()) }
-    var noteText by remember(sale.id) { mutableStateOf(initialManualNote) }
-    var validationError by remember { mutableStateOf<String?>(null) }
+    var unitPriceText by rememberSaveable(sale.id) { mutableStateOf(initialUnitPrice.toString()) }
+    var totalPriceText by rememberSaveable(sale.id) { mutableStateOf(sale.totalPrice.toString()) }
+    var noteText by rememberSaveable(sale.id) { mutableStateOf(initialManualNote) }
+    var validationError by rememberSaveable(sale.id) { mutableStateOf<String?>(null) }
 
     val parsedQtyKg = parseDecimalKgInput(quantityText)
     val neededRawKg = if (parsedQtyKg != null && parsedQtyKg > 0.0) {
@@ -1047,15 +1070,21 @@ fun ExpenseFormDialog(
         val candidate = existingExpense?.createdAt?.let { timestampToDayKey(it) } ?: initialDayKey
         if (candidate > todayKey) todayKey else candidate
     }
-    var selectedDayKey by remember(existingExpense?.id, resolvedInitialDay) {
+    var selectedDayKey by rememberSaveable(
+        existingExpense?.id,
+        resolvedInitialDay.year,
+        resolvedInitialDay.month0,
+        resolvedInitialDay.day,
+        stateSaver = CalendarDayKeySaver,
+    ) {
         mutableStateOf(resolvedInitialDay)
     }
-    var titleText by remember(existingExpense?.id) { mutableStateOf(existingExpense?.title.orEmpty()) }
-    var amountText by remember(existingExpense?.id) {
+    var titleText by rememberSaveable(existingExpense?.id) { mutableStateOf(existingExpense?.title.orEmpty()) }
+    var amountText by rememberSaveable(existingExpense?.id) {
         mutableStateOf(existingExpense?.amount?.takeIf { it > 0L }?.toString().orEmpty())
     }
-    var noteText by remember(existingExpense?.id) { mutableStateOf(existingExpense?.note.orEmpty()) }
-    var validationError by remember { mutableStateOf<String?>(null) }
+    var noteText by rememberSaveable(existingExpense?.id) { mutableStateOf(existingExpense?.note.orEmpty()) }
+    var validationError by rememberSaveable(existingExpense?.id) { mutableStateOf<String?>(null) }
 
     val dialogShape = fluentDialogShape()
     AlertDialog(

@@ -85,6 +85,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -752,7 +753,7 @@ private fun AppearanceSubMenu(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var isUploadingImage by remember { mutableStateOf(false) }
-    var showCustomPrimaryDialog by remember { mutableStateOf(false) }
+    var showCustomPrimaryDialog by rememberSaveable { mutableStateOf(false) }
 
     fun handlePickedImage(uri: Uri?) {
         if (uri == null) return
@@ -1453,13 +1454,13 @@ private fun CustomPrimaryColorDialog(
     val initialHsv = remember(initialColorArgb) {
         FloatArray(3).also { android.graphics.Color.colorToHSV(initialColorArgb, it) }
     }
-    var hue by remember { mutableFloatStateOf(initialHsv[0]) }
-    var saturation by remember { mutableFloatStateOf(initialHsv[1].coerceIn(0f, 1f)) }
-    var value by remember { mutableFloatStateOf(initialHsv[2].coerceIn(0.20f, 1f)) }
-    var hexInput by remember {
+    var hue by rememberSaveable(initialColorArgb) { mutableFloatStateOf(initialHsv[0]) }
+    var saturation by rememberSaveable(initialColorArgb) { mutableFloatStateOf(initialHsv[1].coerceIn(0f, 1f)) }
+    var value by rememberSaveable(initialColorArgb) { mutableFloatStateOf(initialHsv[2].coerceIn(0.20f, 1f)) }
+    var hexInput by rememberSaveable(initialColorArgb) {
         mutableStateOf(String.format("#%06X", 0xFFFFFF and initialColorArgb))
     }
-    var hexError by remember { mutableStateOf<String?>(null) }
+    var hexError by rememberSaveable { mutableStateOf<String?>(null) }
 
     val rawSelectedArgb = remember(hue, saturation, value) {
         android.graphics.Color.HSVToColor(floatArrayOf(hue, saturation, value))
@@ -1887,7 +1888,7 @@ private fun SackUnitSubMenu(
 ) {
     val weightPresets = remember { listOf(5, 10, 20, 25, 40, 50) }
     val isCustomWeight = settings.sackWeightKg !in weightPresets
-    var showCustomDialog by remember { mutableStateOf(false) }
+    var showCustomDialog by rememberSaveable { mutableStateOf(false) }
 
     Column(modifier = Modifier.fillMaxSize()) {
         SubMenuHeader(title = "Satuan Sak", onBack = onBack)
@@ -2070,10 +2071,10 @@ private fun SackUnitSubMenu(
     }
 
     if (showCustomDialog) {
-        var customWeightText by remember(settings.sackWeightKg) {
+        var customWeightText by rememberSaveable(settings.sackWeightKg) {
             mutableStateOf(settings.sackWeightKg.toString())
         }
-        var customError by remember { mutableStateOf<String?>(null) }
+        var customError by rememberSaveable { mutableStateOf<String?>(null) }
 
         val dialogShape = fluentDialogShape()
         AlertDialog(
@@ -2322,12 +2323,12 @@ private fun DataExportSubMenu(
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
     val coroutineScope = rememberCoroutineScope()
-    var showClearConfirm by remember { mutableStateOf(false) }
+    var showClearConfirm by rememberSaveable { mutableStateOf(false) }
     var isExportingStq by remember { mutableStateOf(false) }
     var isReadingStq by remember { mutableStateOf(false) }
     var pendingImportFileName by remember { mutableStateOf<String?>(null) }
     var pendingImportPayload by remember { mutableStateOf<StqBackupPayload?>(null) }
-    var replaceExistingOnImport by remember { mutableStateOf(false) }
+    var replaceExistingOnImport by rememberSaveable { mutableStateOf(false) }
 
     val hasAnyBackupData = items.isNotEmpty() ||
         movements.isNotEmpty() ||

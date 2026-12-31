@@ -46,6 +46,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -66,6 +67,7 @@ import com.example.data.isManualRawRemainingMovement
 import com.example.data.roundKgValue
 import com.example.data.totalWeightKg
 import com.example.ui.screens.CalendarDayKey
+import com.example.ui.screens.CalendarDayKeySaver
 import com.example.ui.screens.dayKeyToTransactionTimestamp
 import com.example.ui.screens.rememberCurrentDayKey
 import com.example.ui.screens.resolveWriteTimestamp
@@ -114,26 +116,33 @@ fun ItemFormSheet(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val isEdit = existingItem != null
     val todayKey = rememberCurrentDayKey()
-    var selectedDayKey by remember(existingItem, initialDayKey) {
+    var selectedDayKey by rememberSaveable(
+        existingItem?.id,
+        initialDayKey.year,
+        initialDayKey.month0,
+        initialDayKey.day,
+        stateSaver = CalendarDayKeySaver,
+    ) {
         mutableStateOf(if (initialDayKey > todayKey) todayKey else initialDayKey)
     }
 
-    var name by remember(existingItem) { mutableStateOf(existingItem?.name ?: "") }
-    var sku by remember(existingItem) { mutableStateOf(existingItem?.sku ?: "") }
-    var quantityText by remember(existingItem) {
+    val formKey = existingItem?.id
+    var name by rememberSaveable(formKey) { mutableStateOf(existingItem?.name ?: "") }
+    var sku by rememberSaveable(formKey) { mutableStateOf(existingItem?.sku ?: "") }
+    var quantityText by rememberSaveable(formKey) {
         mutableStateOf(existingItem?.quantity?.toString() ?: "10")
     }
-    var extraKgText by remember(existingItem) {
+    var extraKgText by rememberSaveable(formKey) {
         mutableStateOf(existingItem?.let { formatKgValue(it.extraKg) } ?: "0")
     }
-    var minStockText by remember(existingItem, defaultMinStock) {
+    var minStockText by rememberSaveable(formKey, defaultMinStock) {
         mutableStateOf(existingItem?.minStock?.toString() ?: defaultMinStock.toString())
     }
-    var priceText by remember(existingItem) {
+    var priceText by rememberSaveable(formKey) {
         mutableStateOf(existingItem?.price?.toString() ?: "0")
     }
-    var notes by remember(existingItem) { mutableStateOf(existingItem?.notes ?: "") }
-    var validationError by remember { mutableStateOf<String?>(null) }
+    var notes by rememberSaveable(formKey) { mutableStateOf(existingItem?.notes ?: "") }
+    var validationError by rememberSaveable(formKey) { mutableStateOf<String?>(null) }
 
     val sheetShape = fluentSheetShape()
     ModalBottomSheet(
@@ -449,15 +458,22 @@ fun StockAdjustDialog(
     onConfirm: (type: MovementType, delta: Long, note: String, transactionDate: Timestamp?) -> Unit,
 ) {
     val todayKey = rememberCurrentDayKey()
-    var selectedDayKey by remember(item.id, initialType, initialDayKey) {
+    var selectedDayKey by rememberSaveable(
+        item.id,
+        initialType.name,
+        initialDayKey.year,
+        initialDayKey.month0,
+        initialDayKey.day,
+        stateSaver = CalendarDayKeySaver,
+    ) {
         mutableStateOf(if (initialDayKey > todayKey) todayKey else initialDayKey)
     }
-    var selectedType by remember(item.id, initialType) { mutableStateOf(initialType) }
-    var amountText by remember(item.id, initialType) {
+    var selectedType by rememberSaveable(item.id, initialType.name) { mutableStateOf(initialType) }
+    var amountText by rememberSaveable(item.id, initialType.name) {
         mutableStateOf(if (initialType == MovementType.ADJUST) item.quantity.toString() else "1")
     }
-    var note by remember { mutableStateOf("") }
-    var errorMsg by remember { mutableStateOf<String?>(null) }
+    var note by rememberSaveable(item.id, initialType.name) { mutableStateOf("") }
+    var errorMsg by rememberSaveable(item.id, initialType.name) { mutableStateOf<String?>(null) }
 
     val parsedAmount = amountText.toLongOrNull() ?: 0L
     val computedDelta = when (selectedType) {
@@ -730,7 +746,9 @@ fun EditMovementDialog(
         val d = timestampToDayKey(movement.createdAt) ?: todayKey
         if (d > todayKey) todayKey else d
     }
-    var selectedDayKey by remember(movement.id) { mutableStateOf(initialDayKey) }
+    var selectedDayKey by rememberSaveable(movement.id, stateSaver = CalendarDayKeySaver) {
+        mutableStateOf(initialDayKey)
+    }
 
     val isSaleLinked = remember(movement.id) { movement.note.trim().startsWith("Penjualan ") }
     val oldUsedKg = remember(movement.id) {
@@ -742,8 +760,8 @@ fun EditMovementDialog(
     }
     val isManualKgMovement = oldUsedKg != null
 
-    var selectedType by remember(movement.id) { mutableStateOf(movement.typeEnum) }
-    var amountText by remember(movement.id) {
+    var selectedType by rememberSaveable(movement.id) { mutableStateOf(movement.typeEnum) }
+    var amountText by rememberSaveable(movement.id) {
         mutableStateOf(
             when {
                 movement.typeEnum == MovementType.ADJUST -> movement.newQty.toString()
@@ -751,10 +769,10 @@ fun EditMovementDialog(
             }
         )
     }
-    var usedKgText by remember(movement.id) {
+    var usedKgText by rememberSaveable(movement.id) {
         mutableStateOf(oldUsedKg?.let(::formatKgValue).orEmpty())
     }
-    var noteText by remember(movement.id) {
+    var noteText by rememberSaveable(movement.id) {
         val clean = if (isManualKgMovement) {
             movement.note
                 .replace(Regex("""\s*\[-\d+(?:[.,]\d+)?\s*kg bahan baku\]$"""), "")
@@ -764,7 +782,7 @@ fun EditMovementDialog(
         }
         mutableStateOf(clean)
     }
-    var errorMsg by remember(movement.id) { mutableStateOf<String?>(null) }
+    var errorMsg by rememberSaveable(movement.id) { mutableStateOf<String?>(null) }
 
     val safeSackWeight = sackWeightKg.coerceAtLeast(1).toDouble()
     val unitSuffix = if (useSackUnit) " (sak)" else ""
@@ -1160,10 +1178,15 @@ fun ManualRawRemainingStockDialog(
     onResetLastInput: (rawItem: StockItem, movement: StockMovement) -> Unit = { _, _ -> },
 ) {
     val todayKey = rememberCurrentDayKey()
-    var selectedDayKey by remember(initialDayKey) {
+    var selectedDayKey by rememberSaveable(
+        initialDayKey.year,
+        initialDayKey.month0,
+        initialDayKey.day,
+        stateSaver = CalendarDayKeySaver,
+    ) {
         mutableStateOf(if (initialDayKey > todayKey) todayKey else initialDayKey)
     }
-    var selectedItemId by remember(rawItems) {
+    var selectedItemId by rememberSaveable {
         mutableStateOf(
             rawItems.firstOrNull { it.totalWeightKg(sackWeightKg) > 0.0 }?.id
                 ?: rawItems.firstOrNull()?.id.orEmpty()
@@ -1174,14 +1197,14 @@ fun ManualRawRemainingStockDialog(
 
     val initialSakText = selectedItem.quantity.toString()
     val initialKgText = if (selectedItem.extraKg > 1e-6) formatKgValue(selectedItem.extraKg) else ""
-    var sakText by remember(selectedItem.id, selectedItem.quantity, selectedItem.extraKg) {
+    var sakText by rememberSaveable(selectedItem.id) {
         mutableStateOf(initialSakText)
     }
-    var kgText by remember(selectedItem.id, selectedItem.quantity, selectedItem.extraKg) {
+    var kgText by rememberSaveable(selectedItem.id) {
         mutableStateOf(initialKgText)
     }
-    var note by remember(selectedItem.id) { mutableStateOf("") }
-    var errorMsg by remember(selectedItem.id, selectedItem.quantity, selectedItem.extraKg) {
+    var note by rememberSaveable(selectedItem.id) { mutableStateOf("") }
+    var errorMsg by rememberSaveable(selectedItem.id) {
         mutableStateOf<String?>(null)
     }
 
@@ -1609,7 +1632,7 @@ fun ItemDetailSheet(
     onDeleteItem: () -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    var showDeleteConfirm by remember { mutableStateOf(false) }
+    var showDeleteConfirm by rememberSaveable { mutableStateOf(false) }
     val calculatedFinishedKgExact = calculateFinishedStockKgExact(totalRawKg)
     val calculatedFinishedKgLong = calculateFinishedStockKgLong(totalRawKg)
     val effectiveStatus = item.effectiveStockStatus(calculatedFinishedKgLong)

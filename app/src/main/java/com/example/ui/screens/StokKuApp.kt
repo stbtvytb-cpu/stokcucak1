@@ -2,7 +2,13 @@ package com.example.ui.screens
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -34,9 +40,6 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.NavigationRailItemDefaults
@@ -57,6 +60,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -92,6 +97,7 @@ import com.example.ui.CatalogFilter
 import com.example.ui.InventoryViewModel
 import com.example.ui.components.ItemDetailSheet
 import com.example.ui.components.ItemFormSheet
+import com.example.ui.components.NotchedBottomNavBar
 import com.example.ui.components.StockAdjustDialog
 import androidx.compose.material3.HorizontalDivider
 import com.example.ui.theme.LocalInsideOverlayWindow
@@ -179,11 +185,96 @@ fun StokKuApp(
     var showSettings by rememberSaveable { mutableStateOf(false) }
     var showCalendar by rememberSaveable { mutableStateOf(false) }
     var settingsSubMenu by rememberSaveable { mutableStateOf(SettingsSubMenu.MAIN) }
-    var showCreateForm by remember { mutableStateOf(false) }
-    var editingItem by remember { mutableStateOf<StockItem?>(null) }
-    var selectedItemId by remember { mutableStateOf<String?>(null) }
-    var adjustTarget by remember { mutableStateOf<Pair<StockItem, MovementType>?>(null) }
-    var showSignOutDialog by remember { mutableStateOf(false) }
+    var showCreateForm by rememberSaveable { mutableStateOf(false) }
+    var editingItemId by rememberSaveable { mutableStateOf<String?>(null) }
+    var selectedItemId by rememberSaveable { mutableStateOf<String?>(null) }
+    var adjustTargetItemId by rememberSaveable { mutableStateOf<String?>(null) }
+    var adjustTargetTypeName by rememberSaveable { mutableStateOf<String?>(null) }
+    var showSignOutDialog by rememberSaveable { mutableStateOf(false) }
+
+    val tabs = AppTab.entries
+    val initialInfinitePage = remember {
+        val mid = Int.MAX_VALUE / 2
+        mid - (mid % tabs.size)
+    }
+    val pagerState = rememberPagerState(initialPage = initialInfinitePage) { Int.MAX_VALUE }
+    var programmaticTargetPage by remember { mutableStateOf<Int?>(null) }
+
+    fun pageToTab(page: Int): AppTab = tabs[Math.floorMod(page, tabs.size)]
+
+    fun nearestVirtualPage(fromPage: Int, targetTab: AppTab): Int {
+        val count = tabs.size
+        val currentIdx = Math.floorMod(fromPage, count)
+        var delta = targetTab.ordinal - currentIdx
+        if (delta > count / 2) delta -= count
+        if (delta < -count / 2) delta += count
+        return fromPage + delta
+    }
+
+    fun navigateToTab(targetTab: AppTab) {
+        val wasOverlayOpen = showProfile || showSettings || showCalendar
+        showProfile = false
+        showSettings = false
+        showCalendar = false
+        currentTab = targetTab
+        if (wasOverlayOpen) {
+            programmaticTargetPage = null
+        } else {
+            val targetPage = nearestVirtualPage(pagerState.currentPage, targetTab)
+            if (targetPage != pagerState.currentPage) {
+                programmaticTargetPage = targetPage
+            }
+        }
+    }
+
+    val isMainPagerVisible = !showProfile && !showSettings && !showCalendar
+
+    LaunchedEffect(isMainPagerVisible) {
+        if (isMainPagerVisible && pageToTab(pagerState.currentPage) != currentTab) {
+            pagerState.scrollToPage(nearestVirtualPage(pagerState.currentPage, currentTab))
+        }
+    }
+
+    LaunchedEffect(programmaticTargetPage) {
+        val target = programmaticTargetPage ?: return@LaunchedEffect
+        try {
+            if (pagerState.currentPage != target) {
+                pagerState.animateScrollToPage(target)
+            }
+        } finally {
+            if (programmaticTargetPage == target) {
+                programmaticTargetPage = null
+            }
+        }
+    }
+
+    LaunchedEffect(pagerState, isMainPagerVisible) {
+        if (!isMainPagerVisible) return@LaunchedEffect
+        snapshotFlow { pagerState.currentPage }
+            .distinctUntilChanged()
+            .collect { page ->
+                if (programmaticTargetPage == null) {
+                    val tab = pageToTab(page)
+                    if (currentTab != tab) {
+                        currentTab = tab
+                    }
+                }
+            }
+    }
+
+    LaunchedEffect(pagerState, isMainPagerVisible) {
+        if (!isMainPagerVisible) return@LaunchedEffect
+        snapshotFlow { pagerState.isScrollInProgress to pagerState.settledPage }
+            .distinctUntilChanged()
+            .collect { (scrolling, settled) ->
+                if (!scrolling && programmaticTargetPage == null) {
+                    val settledTab = pageToTab(settled)
+                    if (currentTab != settledTab) {
+                        currentTab = settledTab
+                    }
+                }
+            }
+    }
 
     val snackbarHostState = remember { SnackbarHostState() }
     val currentDayKey = rememberCurrentDayKey()
@@ -215,11 +306,17 @@ fun StokKuApp(
     }
 
     BackHandler(enabled = !showProfile && !showSettings && !showCalendar && currentTab != AppTab.DASHBOARD) {
-        currentTab = AppTab.DASHBOARD
+        navigateToTab(AppTab.DASHBOARD)
     }
 
     val allItems = (itemsState as? UiState.Success)?.data.orEmpty()
+    val editingItem = editingItemId?.let { id -> allItems.firstOrNull { it.id == id } }
     val selectedItem = selectedItemId?.let { id -> allItems.firstOrNull { it.id == id } }
+    val adjustTarget = adjustTargetItemId?.let { id ->
+        val item = allItems.firstOrNull { it.id == id }
+        val type = adjustTargetTypeName?.let { name -> runCatching { MovementType.valueOf(name) }.getOrNull() }
+        if (item != null && type != null) item to type else null
+    }
     val isFullCalendarOpen = !showProfile && !showSettings && showCalendar
 
     ThemeBackdropBox(settings = settings, modifier = modifier) {
@@ -319,6 +416,21 @@ fun StokKuApp(
                                 .take(1)
                                 .uppercase()
 
+                            val profileBadgeSize by animateDpAsState(
+                                targetValue = if (showProfile) 36.dp else 30.dp,
+                                animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+                                label = "profileNavSize",
+                            )
+                            val settingsIconSize by animateDpAsState(
+                                targetValue = if (showSettings) 28.dp else 22.dp,
+                                animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+                                label = "settingsNavSize",
+                            )
+                            val settingsIconAlpha by animateFloatAsState(
+                                targetValue = if (showSettings) 1f else 0.72f,
+                                label = "settingsNavAlpha",
+                            )
+
                             IconButton(
                                 onClick = {
                                     showSettings = false
@@ -335,7 +447,9 @@ fun StokKuApp(
                                     } else {
                                         null
                                     },
-                                    modifier = Modifier.size(32.dp),
+                                    modifier = Modifier
+                                        .size(profileBadgeSize)
+                                        .testTag("tab_profile_icon"),
                                 ) {
                                     AsyncImage(
                                         model = avatarModel,
@@ -354,7 +468,9 @@ fun StokKuApp(
                                     } else {
                                         MaterialTheme.colorScheme.primaryContainer
                                     },
-                                    modifier = Modifier.size(32.dp),
+                                    modifier = Modifier
+                                        .size(profileBadgeSize)
+                                        .testTag("tab_profile_icon"),
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
                                         if (initials.isNotEmpty()) {
@@ -377,7 +493,7 @@ fun StokKuApp(
                                                 } else {
                                                     MaterialTheme.colorScheme.onPrimaryContainer
                                                 },
-                                                modifier = Modifier.size(18.dp),
+                                                modifier = Modifier.size(if (showProfile) 20.dp else 17.dp),
                                             )
                                         }
                                     }
@@ -404,8 +520,9 @@ fun StokKuApp(
                                 contentDescription = stringResource(R.string.nav_settings),
                                 tint = Color.Unspecified,
                                 modifier = Modifier
-                                    .size(24.dp)
-                                    .alpha(if (showSettings) 1f else 0.85f),
+                                    .size(settingsIconSize)
+                                    .alpha(settingsIconAlpha)
+                                    .testTag("tab_settings_icon"),
                             )
                         }
                     },
@@ -414,63 +531,16 @@ fun StokKuApp(
                 },
             bottomBar = {
                 if (!useRail && !isFullCalendarOpen) {
-                    Column {
-                        HorizontalDivider(
-                            thickness = 1.dp,
-                            color = fluentHairlineDividerColor(),
-                        )
-                        NavigationBar(
-                            windowInsets = WindowInsets.navigationBars,
-                            containerColor = Color.Transparent,
-                            modifier = Modifier.glassBlur(
-                                shape = RoundedCornerShape(0.dp),
-                                blurRadius = 28.dp,
-                                tintColor = MaterialTheme.colorScheme.surfaceContainerLow.copy(
-                                    alpha = 0.38f
-                                ),
-                            ),
-                        ) {
-                        val isDark = isDarkAppTheme()
-                        val navBarColors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = if (isDark) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onPrimaryContainer,
-                            selectedTextColor = MaterialTheme.colorScheme.onSurface,
-                            indicatorColor = if (isDark) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.primaryContainer,
-                            unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        AppTab.entries.forEach { tab ->
-                            val selected = !showProfile && !showSettings && !showCalendar && currentTab == tab
-                            NavigationBarItem(
-                                selected = selected,
-                                onClick = {
-                                    showProfile = false
-                                    showSettings = false
-                                    showCalendar = false
-                                    currentTab = tab
-                                },
-                                colors = navBarColors,
-                                icon = {
-                                    Icon(
-                                        painter = painterResource(id = tab.iconRes),
-                                        contentDescription = stringResource(tab.labelRes),
-                                        tint = Color.Unspecified,
-                                        modifier = Modifier
-                                            .size(22.dp)
-                                            .alpha(if (selected) 1f else 0.72f),
-                                    )
-                                },
-                                label = {
-                                    Text(
-                                        text = stringResource(tab.labelRes),
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                },
-                                modifier = Modifier.testTag(tab.testTag),
-                            )
-                        }
+                    val activeBottomTab = if (!showProfile && !showSettings && !showCalendar) {
+                        currentTab
+                    } else {
+                        null
                     }
-                    }
+                    NotchedBottomNavBar(
+                        tabs = tabs,
+                        selectedTab = activeBottomTab,
+                        onSelectTab = ::navigateToTab,
+                    )
                 }
             },
         ) { innerPadding ->
@@ -503,13 +573,19 @@ fun StokKuApp(
                         Spacer(Modifier.weight(0.15f))
                         AppTab.entries.forEach { tab ->
                             val selected = !showProfile && !showSettings && !showCalendar && currentTab == tab
+                            val railIconSize by animateDpAsState(
+                                targetValue = if (selected) 30.dp else 20.dp,
+                                animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+                                label = "navRailIconSize_${tab.name}",
+                            )
+                            val railIconAlpha by animateFloatAsState(
+                                targetValue = if (selected) 1f else 0.65f,
+                                label = "navRailIconAlpha_${tab.name}",
+                            )
                             NavigationRailItem(
                                 selected = selected,
                                 onClick = {
-                                    showProfile = false
-                                    showSettings = false
-                                    showCalendar = false
-                                    currentTab = tab
+                                    navigateToTab(tab)
                                 },
                                 colors = navRailColors,
                                 icon = {
@@ -518,13 +594,15 @@ fun StokKuApp(
                                         contentDescription = stringResource(tab.labelRes),
                                         tint = Color.Unspecified,
                                         modifier = Modifier
-                                            .size(22.dp)
-                                            .alpha(if (selected) 1f else 0.72f),
+                                            .size(railIconSize)
+                                            .alpha(railIconAlpha)
+                                            .testTag("${tab.testTag}_icon"),
                                     )
                                 },
                                 label = {
                                     Text(
                                         text = stringResource(tab.labelRes),
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                     )
@@ -677,18 +755,23 @@ fun StokKuApp(
                                     onDeleteMovement = viewModel::deleteMovement,
                                     onOpenSalesForDay = { dayKey ->
                                         viewModel.selectWorkingDay(dayKey)
-                                        showCalendar = false
-                                        currentTab = AppTab.SALES
+                                        navigateToTab(AppTab.SALES)
                                     },
                                     onOpenHistoryForDay = { dayKey ->
                                         viewModel.selectWorkingDay(dayKey)
-                                        showCalendar = false
-                                        currentTab = AppTab.HISTORY
+                                        navigateToTab(AppTab.HISTORY)
                                     },
                                 )
                             } else {
-                                when (currentTab) {
-                                    AppTab.DASHBOARD -> DashboardScreen(
+                                HorizontalPager(
+                                    state = pagerState,
+                                    beyondViewportPageCount = 1,
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .testTag("main_tab_pager"),
+                                ) { virtualPage ->
+                                    when (pageToTab(virtualPage)) {
+                                        AppTab.DASHBOARD -> DashboardScreen(
                                         userName = settings.ownerName.ifBlank {
                                             if (isLocalOfflineMode) {
                                                 "Pemilik Toko"
@@ -704,15 +787,16 @@ fun StokKuApp(
                                         onAddNewItem = { showCreateForm = true },
                                         onOpenCatalogLowStock = {
                                             viewModel.selectCatalogFilter(CatalogFilter.LOW_STOCK)
-                                            currentTab = AppTab.CATALOG
+                                            navigateToTab(AppTab.CATALOG)
                                         },
                                         onOpenCatalog = {
                                             viewModel.selectCatalogFilter(CatalogFilter.ALL)
-                                            currentTab = AppTab.CATALOG
+                                            navigateToTab(AppTab.CATALOG)
                                         },
-                                        onOpenHistory = { currentTab = AppTab.HISTORY },
+                                        onOpenHistory = { navigateToTab(AppTab.HISTORY) },
                                         onQuickRestock = { item ->
-                                            adjustTarget = item to MovementType.IN
+                                            adjustTargetItemId = item.id
+                                            adjustTargetTypeName = MovementType.IN.name
                                         },
                                         onOpenItemDetail = { item -> selectedItemId = item.id },
                                         showLowStockAlerts = settings.showLowStockAlerts,
@@ -726,11 +810,11 @@ fun StokKuApp(
                                         onOpenCalendar = { showCalendar = true },
                                         onOpenSalesForDay = { dayKey ->
                                             viewModel.selectWorkingDay(dayKey)
-                                            currentTab = AppTab.SALES
+                                            navigateToTab(AppTab.SALES)
                                         },
                                         onOpenHistoryForDay = { dayKey ->
                                             viewModel.selectWorkingDay(dayKey)
-                                            currentTab = AppTab.HISTORY
+                                            navigateToTab(AppTab.HISTORY)
                                         },
                                         onUpdateSale = { oldSale, newQtyKg, newUnitPrice, newTotalPrice, newManualNote, newCreatedAt, onComplete ->
                                             viewModel.updateSale(
@@ -798,7 +882,7 @@ fun StokKuApp(
                                         onOpenItemDetail = { item -> selectedItemId = item.id },
                                         onAddNewItem = { showCreateForm = true },
                                         onOpenProduction = {
-                                            currentTab = AppTab.PRODUCTION
+                                            navigateToTab(AppTab.PRODUCTION)
                                         },
                                         useSackUnit = settings.useSackUnit,
                                         sackWeightKg = settings.sackWeightKg,
@@ -878,7 +962,7 @@ fun StokKuApp(
                                             )
                                         },
                                         onDeleteExpense = viewModel::deleteExpense,
-                                        onGoToProduction = { currentTab = AppTab.PRODUCTION },
+                                        onGoToProduction = { navigateToTab(AppTab.PRODUCTION) },
                                     )
                                     AppTab.HISTORY -> HistoryScreen(
                                         movementsState = movementsState,
@@ -916,6 +1000,7 @@ fun StokKuApp(
                                         onOpenCalendar = { showCalendar = true },
                                     )
                                 }
+                                }
                             }
                         }
                     }
@@ -936,7 +1021,7 @@ fun StokKuApp(
             initialDayKey = selectedDayKey,
             onDismiss = {
                 showCreateForm = false
-                editingItem = null
+                editingItemId = null
             },
             onSave = { name, sku, qty, extraKg, minStock, price, notes, transactionDate ->
                 if (currentEdit == null) {
@@ -959,7 +1044,7 @@ fun StokKuApp(
                         minStock = minStock,
                         price = price,
                         notes = notes,
-                        onComplete = { editingItem = null },
+                        onComplete = { editingItemId = null },
                     )
                 }
             },
@@ -975,10 +1060,11 @@ fun StokKuApp(
             sackWeightKg = settings.sackWeightKg,
             onDismiss = { selectedItemId = null },
             onAdjustStock = { type ->
-                adjustTarget = selectedItem to type
+                adjustTargetItemId = selectedItem.id
+                adjustTargetTypeName = type.name
             },
             onEditDetails = {
-                editingItem = selectedItem
+                editingItemId = selectedItem.id
                 selectedItemId = null
             },
             onDeleteItem = {
@@ -998,7 +1084,10 @@ fun StokKuApp(
             useSackUnit = settings.useSackUnit,
             sackWeightKg = settings.sackWeightKg,
             initialDayKey = selectedDayKey,
-            onDismiss = { adjustTarget = null },
+            onDismiss = {
+                adjustTargetItemId = null
+                adjustTargetTypeName = null
+            },
             onConfirm = { type, delta, note, transactionDate ->
                 viewModel.adjustStock(
                     item = currentAdjust.first,
@@ -1006,7 +1095,10 @@ fun StokKuApp(
                     delta = delta,
                     note = note,
                     transactionDate = transactionDate,
-                    onComplete = { adjustTarget = null },
+                    onComplete = {
+                        adjustTargetItemId = null
+                        adjustTargetTypeName = null
+                    },
                 )
             },
         )

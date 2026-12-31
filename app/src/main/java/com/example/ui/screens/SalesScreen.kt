@@ -55,6 +55,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -136,14 +137,15 @@ fun SalesScreen(
     onGoToProduction: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var selectedQuickSaleItem by remember { mutableStateOf<StockItem?>(null) }
-    var editingSale by remember { mutableStateOf<SaleRecord?>(null) }
-    var showExpenseDialog by remember { mutableStateOf(false) }
-    var editingExpense by remember { mutableStateOf<ExpenseRecord?>(null) }
+    var selectedQuickSaleItemId by rememberSaveable { mutableStateOf<String?>(null) }
+    var editingSaleId by rememberSaveable { mutableStateOf<String?>(null) }
+    var showExpenseDialog by rememberSaveable { mutableStateOf(false) }
+    var editingExpenseId by rememberSaveable { mutableStateOf<String?>(null) }
 
     val todayKey = rememberCurrentDayKey()
     val activeDayKey = if (selectedDayKey > todayKey) todayKey else selectedDayKey
     val allItems = (itemsState as? UiState.Success)?.data.orEmpty()
+    val allSales = (salesState as? UiState.Success)?.data.orEmpty()
     val allMovements = (movementsState as? UiState.Success)?.data.orEmpty()
     val dayMovements = remember(allMovements, activeDayKey, todayKey) {
         filterMovementsForDay(allMovements, activeDayKey, todayKey = todayKey)
@@ -284,7 +286,7 @@ fun SalesScreen(
                             ) {
                                 finishedItems.forEach { item ->
                                     Button(
-                                        onClick = { selectedQuickSaleItem = item },
+                                        onClick = { selectedQuickSaleItemId = item.id },
                                         shape = fluentControlShape(defaultRadius = 14.dp, fluentRadius = 6.dp),
                                         modifier = Modifier
                                             .heightIn(min = 48.dp)
@@ -397,7 +399,7 @@ fun SalesScreen(
                                 } else {
                                     OutlinedButton(
                                         onClick = {
-                                            editingExpense = null
+                                            editingExpenseId = null
                                             showExpenseDialog = true
                                         },
                                         shape = fluentControlShape(defaultRadius = 14.dp, fluentRadius = 6.dp),
@@ -480,14 +482,14 @@ fun SalesScreen(
                             totalRevenue = totalRevenue,
                             financialSummary = financialSummary,
                             expenses = expenses,
-                            onEditSale = { sale -> editingSale = sale },
+                            onEditSale = { sale -> editingSaleId = sale.id },
                             onDeleteSale = onDeleteSale,
                             onAddExpenseClick = {
-                                editingExpense = null
+                                editingExpenseId = null
                                 showExpenseDialog = true
                             },
                             onEditExpense = { exp ->
-                                editingExpense = exp
+                                editingExpenseId = exp.id
                                 showExpenseDialog = true
                             },
                             onDeleteExpense = onDeleteExpense,
@@ -498,7 +500,7 @@ fun SalesScreen(
         }
     }
 
-    val activeQuickItem = selectedQuickSaleItem
+    val activeQuickItem = selectedQuickSaleItemId?.let { itemsById[it] }
     if (activeQuickItem != null) {
         QuickSalePriceDialog(
             item = activeQuickItem,
@@ -506,17 +508,17 @@ fun SalesScreen(
             isSaving = isSaving,
             initialDayKey = activeDayKey,
             onDismiss = {
-                if (!isSaving) selectedQuickSaleItem = null
+                if (!isSaving) selectedQuickSaleItemId = null
             },
             onConfirm = { unitPrices, transactionDate ->
                 onRecordQuickSales(activeQuickItem, unitPrices, transactionDate) {
-                    selectedQuickSaleItem = null
+                    selectedQuickSaleItemId = null
                 }
             },
         )
     }
 
-    val activeEditSale = editingSale
+    val activeEditSale = editingSaleId?.let { id -> allSales.firstOrNull { it.id == id } }
     if (activeEditSale != null) {
         EditSaleDialog(
             sale = activeEditSale,
@@ -524,7 +526,7 @@ fun SalesScreen(
             totalRawKg = totalRawKg,
             isSaving = isSaving,
             onDismiss = {
-                if (!isSaving) editingSale = null
+                if (!isSaving) editingSaleId = null
             },
             onConfirm = { newQtyKg, newUnitPrice, newTotalPrice, newManualNote, newCreatedAt ->
                 onUpdateSale(
@@ -535,14 +537,14 @@ fun SalesScreen(
                     newManualNote,
                     newCreatedAt,
                 ) {
-                    editingSale = null
+                    editingSaleId = null
                 }
             },
         )
     }
 
     if (showExpenseDialog) {
-        val activeExpense = editingExpense
+        val activeExpense = editingExpenseId?.let { id -> rawExpenses.firstOrNull { it.id == id } }
         ExpenseFormDialog(
             existingExpense = activeExpense,
             isSaving = isSaving,
@@ -550,19 +552,19 @@ fun SalesScreen(
             onDismiss = {
                 if (!isSaving) {
                     showExpenseDialog = false
-                    editingExpense = null
+                    editingExpenseId = null
                 }
             },
             onConfirm = { title, amount, note, transactionDate ->
                 if (activeExpense == null) {
                     onAddExpense(title, amount, note, transactionDate) {
                         showExpenseDialog = false
-                        editingExpense = null
+                        editingExpenseId = null
                     }
                 } else {
                     onUpdateExpense(activeExpense, title, amount, note, transactionDate) {
                         showExpenseDialog = false
-                        editingExpense = null
+                        editingExpenseId = null
                     }
                 }
             },

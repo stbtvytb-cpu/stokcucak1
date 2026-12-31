@@ -235,12 +235,12 @@ fun CalendarScreen(
     var selectedMonth0 by rememberSaveable { mutableIntStateOf(today.month0) }
     var selectedDay by rememberSaveable { mutableIntStateOf(today.day) }
     var selectedFilterName by rememberSaveable { mutableStateOf(CalendarFilter.ALL.name) }
-    var showMonthYearPicker by remember { mutableStateOf(false) }
+    var showMonthYearPicker by rememberSaveable { mutableStateOf(false) }
 
-    var editingSale by remember { mutableStateOf<SaleRecord?>(null) }
-    var showExpenseDialog by remember { mutableStateOf(false) }
-    var editingExpense by remember { mutableStateOf<ExpenseRecord?>(null) }
-    var editingMovement by remember { mutableStateOf<StockMovement?>(null) }
+    var editingSaleId by rememberSaveable { mutableStateOf<String?>(null) }
+    var showExpenseDialog by rememberSaveable { mutableStateOf(false) }
+    var editingExpenseId by rememberSaveable { mutableStateOf<String?>(null) }
+    var editingMovementId by rememberSaveable { mutableStateOf<String?>(null) }
 
     LaunchedEffect(today) {
         if (today != lastObservedToday) {
@@ -309,18 +309,18 @@ fun CalendarScreen(
 
     fun editHandlerFor(activity: CalendarActivityItem): (() -> Unit)? = when {
         activity.id.startsWith("sale_") && onUpdateSale != null -> {
-            salesById[activity.id.removePrefix("sale_")]?.let { sale -> { editingSale = sale } }
+            salesById[activity.id.removePrefix("sale_")]?.let { sale -> { editingSaleId = sale.id } }
         }
         activity.id.startsWith("exp_") && onUpdateExpense != null -> {
             expensesById[activity.id.removePrefix("exp_")]?.let { exp ->
                 {
-                    editingExpense = exp
+                    editingExpenseId = exp.id
                     showExpenseDialog = true
                 }
             }
         }
         activity.id.startsWith("mov_") && onUpdateMovement != null -> {
-            movementsById[activity.id.removePrefix("mov_")]?.let { mov -> { editingMovement = mov } }
+            movementsById[activity.id.removePrefix("mov_")]?.let { mov -> { editingMovementId = mov.id } }
         }
         else -> null
     }
@@ -414,7 +414,7 @@ fun CalendarScreen(
                                 onSelectFilter = { selectedFilterName = it.name },
                                 onAddExpenseClick = if (selectedDayKey <= today && onAddExpense != null) {
                                     {
-                                        editingExpense = null
+                                        editingExpenseId = null
                                         showExpenseDialog = true
                                     }
                                 } else {
@@ -503,7 +503,7 @@ fun CalendarScreen(
                             onSelectFilter = { selectedFilterName = it.name },
                             onAddExpenseClick = if (selectedDayKey <= today && onAddExpense != null) {
                                 {
-                                    editingExpense = null
+                                    editingExpenseId = null
                                     showExpenseDialog = true
                                 }
                             } else {
@@ -566,14 +566,14 @@ fun CalendarScreen(
         )
     }
 
-    val activeEditSale = editingSale
+    val activeEditSale = editingSaleId?.let { salesById[it] }
     if (activeEditSale != null && onUpdateSale != null) {
         EditSaleDialog(
             sale = activeEditSale,
             linkedItemUnitPrice = itemsById[activeEditSale.itemId]?.price ?: 0L,
             totalRawKg = totalRawKg,
             isSaving = isSaving,
-            onDismiss = { if (!isSaving) editingSale = null },
+            onDismiss = { if (!isSaving) editingSaleId = null },
             onConfirm = { newQtyKg, newUnitPrice, newTotalPrice, newManualNote, newCreatedAt ->
                 onUpdateSale(
                     activeEditSale,
@@ -583,14 +583,14 @@ fun CalendarScreen(
                     newManualNote,
                     newCreatedAt,
                 ) {
-                    editingSale = null
+                    editingSaleId = null
                 }
             },
         )
     }
 
     if (showExpenseDialog) {
-        val activeExpense = editingExpense
+        val activeExpense = editingExpenseId?.let { expensesById[it] }
         ExpenseFormDialog(
             existingExpense = activeExpense,
             isSaving = isSaving,
@@ -598,26 +598,26 @@ fun CalendarScreen(
             onDismiss = {
                 if (!isSaving) {
                     showExpenseDialog = false
-                    editingExpense = null
+                    editingExpenseId = null
                 }
             },
             onConfirm = { title, amount, note, transactionDate ->
                 if (activeExpense == null && onAddExpense != null) {
                     onAddExpense(title, amount, note, transactionDate) {
                         showExpenseDialog = false
-                        editingExpense = null
+                        editingExpenseId = null
                     }
                 } else if (activeExpense != null && onUpdateExpense != null) {
                     onUpdateExpense(activeExpense, title, amount, note, transactionDate) {
                         showExpenseDialog = false
-                        editingExpense = null
+                        editingExpenseId = null
                     }
                 }
             },
         )
     }
 
-    val activeEditMovement = editingMovement
+    val activeEditMovement = editingMovementId?.let { movementsById[it] }
     if (activeEditMovement != null && onUpdateMovement != null) {
         EditMovementDialog(
             movement = activeEditMovement,
@@ -625,7 +625,7 @@ fun CalendarScreen(
             useSackUnit = useSackUnit,
             sackWeightKg = sackWeightKg,
             isSaving = isSaving,
-            onDismiss = { if (!isSaving) editingMovement = null },
+            onDismiss = { if (!isSaving) editingMovementId = null },
             onConfirm = { newType, newDelta, newNote, newCreatedAt, newUsedKg ->
                 onUpdateMovement(
                     activeEditMovement,
@@ -635,7 +635,7 @@ fun CalendarScreen(
                     newCreatedAt,
                     newUsedKg,
                 ) {
-                    editingMovement = null
+                    editingMovementId = null
                 }
             },
         )

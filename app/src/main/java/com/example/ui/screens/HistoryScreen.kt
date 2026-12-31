@@ -119,16 +119,16 @@ fun HistoryScreen(
     val todayKey = rememberCurrentDayKey()
     val activeDayKey = if (selectedDayKey > todayKey) todayKey else selectedDayKey
     var showAllDates by rememberSaveable { mutableStateOf(false) }
-    var editingMovement by remember { mutableStateOf<StockMovement?>(null) }
-    var showItemPickerForNewMovement by remember { mutableStateOf(false) }
-    var adjustingItem by remember { mutableStateOf<StockItem?>(null) }
+    var editingMovementId by rememberSaveable { mutableStateOf<String?>(null) }
+    var showItemPickerForNewMovement by rememberSaveable { mutableStateOf(false) }
+    var adjustingItemId by rememberSaveable { mutableStateOf<String?>(null) }
 
     val selectableItems = remember(items) {
         items.sortedWith(compareBy<StockItem> { it.isFinishedGood }.thenBy { it.name.lowercase() })
     }
     val openCreateMovementFlow: () -> Unit = {
         if (selectableItems.size == 1) {
-            adjustingItem = selectableItems.first()
+            adjustingItemId = selectableItems.first().id
         } else if (selectableItems.isNotEmpty()) {
             showItemPickerForNewMovement = true
         }
@@ -360,7 +360,7 @@ fun HistoryScreen(
                             HistoryMovementCard(
                                 movement = movement,
                                 useSackUnit = useSackUnit,
-                                onEdit = { editingMovement = movement },
+                                onEdit = { editingMovementId = movement.id },
                                 onDelete = { onDeleteMovement(movement) },
                             )
                         }
@@ -370,7 +370,8 @@ fun HistoryScreen(
         }
     }
 
-    val activeEditMovement = editingMovement
+    val allMovements = (movementsState as? UiState.Success)?.data.orEmpty()
+    val activeEditMovement = editingMovementId?.let { id -> allMovements.firstOrNull { it.id == id } }
     if (activeEditMovement != null) {
         EditMovementDialog(
             movement = activeEditMovement,
@@ -378,7 +379,7 @@ fun HistoryScreen(
             useSackUnit = useSackUnit,
             sackWeightKg = sackWeightKg,
             isSaving = isSaving,
-            onDismiss = { if (!isSaving) editingMovement = null },
+            onDismiss = { if (!isSaving) editingMovementId = null },
             onConfirm = { newType, newDelta, newNote, newCreatedAt, newUsedKg ->
                 onUpdateMovement(
                     activeEditMovement,
@@ -388,7 +389,7 @@ fun HistoryScreen(
                     newCreatedAt,
                     newUsedKg,
                 ) {
-                    editingMovement = null
+                    editingMovementId = null
                 }
             },
         )
@@ -401,12 +402,12 @@ fun HistoryScreen(
             onDismiss = { showItemPickerForNewMovement = false },
             onSelectItem = { picked ->
                 showItemPickerForNewMovement = false
-                adjustingItem = picked
+                adjustingItemId = picked.id
             },
         )
     }
 
-    val activeAdjustItem = adjustingItem
+    val activeAdjustItem = adjustingItemId?.let { itemsById[it] }
     if (activeAdjustItem != null) {
         StockAdjustDialog(
             item = activeAdjustItem,
@@ -415,7 +416,7 @@ fun HistoryScreen(
             useSackUnit = useSackUnit,
             sackWeightKg = sackWeightKg,
             initialDayKey = activeDayKey,
-            onDismiss = { if (!isSaving) adjustingItem = null },
+            onDismiss = { if (!isSaving) adjustingItemId = null },
             onConfirm = { type, delta, note, transactionDate ->
                 onAdjustStock(
                     activeAdjustItem,
@@ -424,7 +425,7 @@ fun HistoryScreen(
                     note,
                     transactionDate,
                 ) {
-                    adjustingItem = null
+                    adjustingItemId = null
                 }
             },
         )

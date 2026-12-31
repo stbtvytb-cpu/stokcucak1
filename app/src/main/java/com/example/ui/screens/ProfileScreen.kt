@@ -68,6 +68,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -139,7 +140,7 @@ fun ProfileScreen(
     modifier: Modifier = Modifier,
 ) {
     val coroutineScope = rememberCoroutineScope()
-    var showEditSheet by remember { mutableStateOf(false) }
+    var showEditSheet by rememberSaveable { mutableStateOf(false) }
     var isSavingAvatar by remember { mutableStateOf(false) }
 
     val pickProfilePhotoLauncher = rememberLauncherForActivityResult(
@@ -905,11 +906,11 @@ private fun EditProfileSheet(
     ) -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    var ownerName by remember { mutableStateOf(initialOwnerName) }
-    var businessName by remember { mutableStateOf(initialBusinessName) }
-    var businessRole by remember { mutableStateOf(initialBusinessRole.ifBlank { "Pemilik Usaha" }) }
-    var phoneNumber by remember { mutableStateOf(initialPhoneNumber) }
-    var businessAddress by remember { mutableStateOf(initialBusinessAddress) }
+    var ownerName by rememberSaveable { mutableStateOf(initialOwnerName) }
+    var businessName by rememberSaveable { mutableStateOf(initialBusinessName) }
+    var businessRole by rememberSaveable { mutableStateOf(initialBusinessRole.ifBlank { "Pemilik Usaha" }) }
+    var phoneNumber by rememberSaveable { mutableStateOf(initialPhoneNumber) }
+    var businessAddress by rememberSaveable { mutableStateOf(initialBusinessAddress) }
 
     val avatarModel = resolveProfileAvatarModel(
         user = user,

@@ -56,6 +56,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -175,7 +176,7 @@ fun CatalogScreen(
     val rawFilteredItems = dayFilteredItems.filter { !it.isFinishedGood }
     val totalSacks = rawFilteredItems.sumOf { it.quantity }
     val totalExtraKg = roundKgValue(rawFilteredItems.sumOf { it.extraKg })
-    var showRemainingStockDialog by remember { mutableStateOf(false) }
+    var showRemainingStockDialog by rememberSaveable { mutableStateOf(false) }
 
     Column(modifier = modifier.fillMaxSize()) {
         if (itemsState is UiState.Success) {

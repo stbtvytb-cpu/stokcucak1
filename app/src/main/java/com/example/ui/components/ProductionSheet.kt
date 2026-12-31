@@ -30,6 +30,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -53,6 +54,9 @@ fun ProductionSheet(
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val sheetShape = fluentSheetShape()
+    var targetName by rememberSaveable { mutableStateOf("") }
+    var targetPriceText by rememberSaveable { mutableStateOf("") }
+    var validationError by rememberSaveable { mutableStateOf<String?>(null) }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -86,8 +90,32 @@ fun ProductionSheet(
                 }
 
                 ProductionFormContent(
+                    targetName = targetName,
+                    onTargetNameChange = {
+                        targetName = it
+                        validationError = null
+                    },
+                    targetPriceText = targetPriceText,
+                    onTargetPriceChange = {
+                        targetPriceText = it
+                        validationError = null
+                    },
+                    validationError = validationError,
                     isSaving = isSaving,
-                    onConfirm = onConfirm,
+                    onSubmit = {
+                        val cleanName = targetName.trim()
+                        val parsedPrice = targetPriceText.ifBlank { "0" }.toLongOrNull()
+
+                        validationError = when {
+                            cleanName.isEmpty() -> "Nama bahan jadi wajib diisi."
+                            parsedPrice == null || parsedPrice !in 0L..100_000_000_000L -> "Harga tidak valid."
+                            else -> null
+                        }
+
+                        if (validationError == null) {
+                            onConfirm(cleanName, parsedPrice ?: 0L)
+                        }
+                    },
                 )
             }
         }
@@ -96,13 +124,14 @@ fun ProductionSheet(
 
 @Composable
 fun ProductionFormContent(
+    targetName: String,
+    onTargetNameChange: (String) -> Unit,
+    targetPriceText: String,
+    onTargetPriceChange: (String) -> Unit,
+    validationError: String?,
     isSaving: Boolean,
-    onConfirm: (name: String, price: Long) -> Unit,
+    onSubmit: () -> Unit,
 ) {
-    var targetName by remember { mutableStateOf("") }
-    var targetPriceText by remember { mutableStateOf("") }
-    var validationError by remember { mutableStateOf<String?>(null) }
-
     Column(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -110,8 +139,7 @@ fun ProductionFormContent(
         OutlinedTextField(
             value = targetName,
             onValueChange = {
-                if (it.length <= 100) targetName = it
-                validationError = null
+                if (it.length <= 100) onTargetNameChange(it)
             },
             label = { Text("Nama Bahan Jadi *") },
             singleLine = true,
@@ -122,10 +150,7 @@ fun ProductionFormContent(
                 .clearOnPress(
                     value = targetName,
                     enabled = !isSaving,
-                    onClear = {
-                        targetName = ""
-                        validationError = null
-                    },
+                    onClear = { onTargetNameChange("") },
                 )
                 .testTag("production_new_name_input"),
         )
@@ -133,8 +158,7 @@ fun ProductionFormContent(
         OutlinedTextField(
             value = targetPriceText,
             onValueChange = { input ->
-                targetPriceText = input.filter { it.isDigit() }
-                validationError = null
+                onTargetPriceChange(input.filter { it.isDigit() })
             },
             label = { Text("Harga (Rp)") },
             prefix = { Text("Rp ") },
@@ -147,10 +171,7 @@ fun ProductionFormContent(
                 .clearOnPress(
                     value = targetPriceText,
                     enabled = !isSaving,
-                    onClear = {
-                        targetPriceText = ""
-                        validationError = null
-                    },
+                    onClear = { onTargetPriceChange("") },
                 )
                 .testTag("production_new_price_input"),
         )
@@ -164,20 +185,7 @@ fun ProductionFormContent(
         }
 
         Button(
-            onClick = {
-                val cleanName = targetName.trim()
-                val parsedPrice = targetPriceText.ifBlank { "0" }.toLongOrNull()
-
-                validationError = when {
-                    cleanName.isEmpty() -> "Nama bahan jadi wajib diisi."
-                    parsedPrice == null || parsedPrice !in 0L..100_000_000_000L -> "Harga tidak valid."
-                    else -> null
-                }
-
-                if (validationError == null) {
-                    onConfirm(cleanName, parsedPrice ?: 0L)
-                }
-            },
+            onClick = onSubmit,
             enabled = !isSaving,
             shape = fluentControlShape(defaultRadius = 14.dp, fluentRadius = 6.dp),
             modifier = Modifier

@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.compose.runtime.saveable.Saver
 import com.example.data.ExpenseRecord
 import com.example.data.MovementType
 import com.example.data.SaleRecord
@@ -60,6 +61,13 @@ data class CalendarDayKey(
     override fun compareTo(other: CalendarDayKey): Int =
         compareValuesBy(this, other, { it.year }, { it.month0 }, { it.day })
 }
+
+val CalendarDayKeySaver: Saver<CalendarDayKey, IntArray> = Saver(
+    save = { intArrayOf(it.year, it.month0, it.day) },
+    restore = { arr ->
+        if (arr.size == 3) CalendarDayKey(arr[0], arr[1], arr[2]) else todayCalendarDayKey()
+    },
+)
 
 data class CalendarGridCell(
     val dayKey: CalendarDayKey,

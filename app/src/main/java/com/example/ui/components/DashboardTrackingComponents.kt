@@ -45,6 +45,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -196,6 +197,25 @@ fun DashboardDaySummaryCard(
                 }
             }
 
+            val totalExpenseSubtitle = when {
+                daySummary.rawMaterialCostTotal > 0L && daySummary.manualExpenseTotal > 0L ->
+                    "Modal ${formatRupiah(daySummary.rawMaterialCostTotal)} + Biaya ${formatRupiah(daySummary.manualExpenseTotal)}"
+                daySummary.rawMaterialCostTotal > 0L ->
+                    "Modal bahan baku ${formatRupiah(daySummary.rawMaterialCostTotal)}"
+                daySummary.manualExpenseTotal > 0L ->
+                    "Biaya operasional ${formatRupiah(daySummary.manualExpenseTotal)}"
+                else -> "Modal bahan baku + biaya harian"
+            }
+
+            SummaryMetricTile(
+                label = "Total Pengeluaran",
+                value = formatRupiah(daySummary.totalExpenses),
+                subtitle = totalExpenseSubtitle,
+                valueColor = MaterialTheme.colorScheme.error,
+                valueStyle = MaterialTheme.typography.headlineSmall,
+                modifier = Modifier.testTag("dashboard_summary_total_expenses_tile"),
+            )
+
             val profitSubtitle = when {
                 daySummary.manualExpenseTotal > 0L && isSurplus ->
                     "Surplus • Biaya ${formatRupiah(daySummary.manualExpenseTotal)}"
@@ -233,7 +253,7 @@ fun DashboardDateTrackerCard(
     onSelectDayKey: (CalendarDayKey) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var showDatePicker by remember { mutableStateOf(false) }
+    var showDatePicker by rememberSaveable { mutableStateOf(false) }
     val isPast = selectedDayKey < todayKey
 
     val windowEndDay = remember(selectedDayKey, todayKey) {
@@ -505,6 +525,7 @@ private fun SummaryMetricTile(
         color = containerColor,
         modifier = modifier
             .fillMaxWidth()
+            .semantics(mergeDescendants = true) {}
             .fluentSurfaceBorder(cellShape),
     ) {
         Column(

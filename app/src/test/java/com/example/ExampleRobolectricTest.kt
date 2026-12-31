@@ -6,15 +6,23 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.unit.dp
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.AppSettings
+import com.example.data.ExpenseRecord
 import com.example.data.GradientPreset
 import com.example.data.ImageBackgroundPreset
 import com.example.data.LocalExpenseEntity
@@ -23,15 +31,21 @@ import com.example.data.LocalSaleEntity
 import com.example.data.LocalStockItemEntity
 import com.example.data.LocalStockMovementEntity
 import com.example.data.MovementType
+import com.example.data.NetworkMonitor
 import com.example.data.SettingsStore
 import com.example.data.StockItem
+import com.example.data.StockMovement
 import com.example.data.StokKuDatabase
 import com.example.data.StqBackupCodec
 import com.example.data.ThemeMode
 import com.example.data.UiState
 import com.example.ui.InventorySummary
+import com.example.ui.InventoryViewModel
+import com.example.ui.components.formatRupiah
+import com.google.firebase.Timestamp
 import com.example.ui.screens.CalendarDayKey
 import com.example.ui.screens.DashboardScreen
+import com.example.ui.screens.StokKuApp
 import com.example.ui.screens.calculateStockSnapshotForDay
 import com.example.ui.screens.dayKeyRangeMillis
 import com.example.ui.screens.filterMovementsForDay
@@ -954,9 +968,429 @@ class ExampleRobolectricTest {
       yesterdayBounds.bottom <= todayPillBounds.top,
     )
 
-    composeTestRule.onNodeWithTag("dashboard_today_summary_card").performScrollTo()
+    composeTestRule.onNodeWithTag("dashboard_summary_total_expenses_tile").performScrollTo()
     composeTestRule.onNodeWithTag(yesterdayTag).performScrollTo().performClick()
     composeTestRule.waitForIdle()
     assertEquals(yesterdayKey, currentSelectedDay)
+  }
+
+  @Test
+  fun `active menu icon is visibly larger than inactive menu icons when tab or top page is open`() {
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    val db = Room.inMemoryDatabaseBuilder(context, StokKuDatabase::class.java)
+      .allowMainThreadQueries()
+      .build()
+    val viewModel = InventoryViewModel(
+      repository = LocalOfflineRepository(db.localInventoryDao()),
+      currentUserId = LocalOfflineRepository.OFFLINE_USER_ID,
+      isLocalOfflineMode = true,
+      networkMonitor = NetworkMonitor(context),
+    )
+
+    try {
+      composeTestRule.setContent {
+        StokKuTheme(themeMode = ThemeMode.LIGHT) {
+          StokKuApp(
+            user = null,
+            isLocalOfflineMode = true,
+            viewModel = viewModel,
+            settings = AppSettings(themeMode = ThemeMode.LIGHT),
+            onSetThemeMode = {},
+            onSetDynamicColor = {},
+            onSetDefaultMinStock = {},
+            onSetShowLowStockAlerts = {},
+            onSetConfirmBeforeDelete = {},
+            onSetUseSackUnit = {},
+            onSetSackWeightKg = {},
+            onUpdateProfile = { _, _, _, _, _ -> },
+            onSwitchToCloudSignIn = {},
+          )
+        }
+      }
+
+      composeTestRule.waitForIdle()
+
+      val initialDashboardIcon = composeTestRule
+        .onNodeWithTag("tab_dashboard_icon", useUnmergedTree = true)
+        .getBoundsInRoot()
+      val initialCatalogIcon = composeTestRule
+        .onNodeWithTag("tab_catalog_icon", useUnmergedTree = true)
+        .getBoundsInRoot()
+      val initialDashWidth = initialDashboardIcon.right - initialDashboardIcon.left
+      val initialCatalogWidth = initialCatalogIcon.right - initialCatalogIcon.left
+      assertTrue(
+        "Expected active dashboard icon ($initialDashWidth) larger than inactive catalog icon ($initialCatalogWidth)",
+        initialDashWidth > initialCatalogWidth + 6.dp,
+      )
+      assertTrue(
+        "Expected active dashboard icon (${initialDashboardIcon.top}) lifted above inactive catalog icon (${initialCatalogIcon.top})",
+        initialDashboardIcon.top + 12.dp < initialCatalogIcon.top,
+      )
+
+      // Switch to Catalog tab and confirm active icon prominence moves to Catalog
+      composeTestRule.onNodeWithTag("tab_catalog").performClick()
+      composeTestRule.waitForIdle()
+
+      val afterDashboardIcon = composeTestRule
+        .onNodeWithTag("tab_dashboard_icon", useUnmergedTree = true)
+        .getBoundsInRoot()
+      val afterCatalogIcon = composeTestRule
+        .onNodeWithTag("tab_catalog_icon", useUnmergedTree = true)
+        .getBoundsInRoot()
+      assertTrue(
+        "Expected active catalog icon (${afterCatalogIcon.right - afterCatalogIcon.left}) larger than inactive dashboard icon (${afterDashboardIcon.right - afterDashboardIcon.left})",
+        (afterCatalogIcon.right - afterCatalogIcon.left) > (afterDashboardIcon.right - afterDashboardIcon.left) + 6.dp,
+      )
+      assertTrue(
+        "Expected active catalog icon (${afterCatalogIcon.top}) lifted above inactive dashboard icon (${afterDashboardIcon.top})",
+        afterCatalogIcon.top + 12.dp < afterDashboardIcon.top,
+      )
+
+      // Open Settings page and verify settings top icon grows while bottom tab icons shrink
+      val settingsBefore = composeTestRule
+        .onNodeWithTag("tab_settings_icon", useUnmergedTree = true)
+        .getBoundsInRoot()
+      composeTestRule.onNodeWithTag("tab_settings").performClick()
+      composeTestRule.waitForIdle()
+
+      val settingsAfter = composeTestRule
+        .onNodeWithTag("tab_settings_icon", useUnmergedTree = true)
+        .getBoundsInRoot()
+      assertTrue(
+        "Expected active settings icon (${settingsAfter.right - settingsAfter.left}) larger than inactive (${settingsBefore.right - settingsBefore.left})",
+        (settingsAfter.right - settingsAfter.left) > (settingsBefore.right - settingsBefore.left) + 3.dp,
+      )
+    } finally {
+      db.close()
+    }
+  }
+
+  @Test
+  fun `infinite horizontal pager swipes smoothly wrap around from first to last tab and back`() {
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    val db = Room.inMemoryDatabaseBuilder(context, StokKuDatabase::class.java)
+      .allowMainThreadQueries()
+      .build()
+    val viewModel = InventoryViewModel(
+      repository = LocalOfflineRepository(db.localInventoryDao()),
+      currentUserId = LocalOfflineRepository.OFFLINE_USER_ID,
+      isLocalOfflineMode = true,
+      networkMonitor = NetworkMonitor(context),
+    )
+
+    try {
+      composeTestRule.setContent {
+        StokKuTheme(themeMode = ThemeMode.LIGHT) {
+          StokKuApp(
+            user = null,
+            isLocalOfflineMode = true,
+            viewModel = viewModel,
+            settings = AppSettings(themeMode = ThemeMode.LIGHT),
+            onSetThemeMode = {},
+            onSetDynamicColor = {},
+            onSetDefaultMinStock = {},
+            onSetShowLowStockAlerts = {},
+            onSetConfirmBeforeDelete = {},
+            onSetUseSackUnit = {},
+            onSetSackWeightKg = {},
+            onUpdateProfile = { _, _, _, _, _ -> },
+            onSwitchToCloudSignIn = {},
+          )
+        }
+      }
+
+      composeTestRule.waitForIdle()
+
+      fun iconWidth(tag: String): Float {
+        val bounds = composeTestRule.onNodeWithTag(tag, useUnmergedTree = true).getBoundsInRoot()
+        return (bounds.right - bounds.left).value
+      }
+
+      // Start on Dashboard
+      assertTrue(iconWidth("tab_dashboard_icon") > iconWidth("tab_history_icon") + 6f)
+
+      // Swipe right on first tab (Dashboard) -> wraps backward infinitely to History
+      composeTestRule.onNodeWithTag("main_tab_pager").performTouchInput { swipeRight() }
+      composeTestRule.waitForIdle()
+      assertTrue(
+        "Expected History tab active after swiping right from Dashboard",
+        iconWidth("tab_history_icon") > iconWidth("tab_dashboard_icon") + 6f,
+      )
+
+      // Swipe left on last tab (History) -> wraps forward infinitely back to Dashboard
+      composeTestRule.onNodeWithTag("main_tab_pager").performTouchInput { swipeLeft() }
+      composeTestRule.waitForIdle()
+      assertTrue(
+        "Expected Dashboard tab active after swiping left from History",
+        iconWidth("tab_dashboard_icon") > iconWidth("tab_history_icon") + 6f,
+      )
+
+      // Swipe left again -> Catalog
+      composeTestRule.onNodeWithTag("main_tab_pager").performTouchInput { swipeLeft() }
+      composeTestRule.waitForIdle()
+      assertTrue(
+        "Expected Catalog tab active after swiping left from Dashboard",
+        iconWidth("tab_catalog_icon") > iconWidth("tab_dashboard_icon") + 6f,
+      )
+    } finally {
+      db.close()
+    }
+  }
+
+  @Test
+  fun `typed input in add-item sheet survives configuration rotation restore`() {
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    val db = Room.inMemoryDatabaseBuilder(context, StokKuDatabase::class.java)
+      .allowMainThreadQueries()
+      .build()
+    val viewModel = InventoryViewModel(
+      repository = LocalOfflineRepository(db.localInventoryDao()),
+      currentUserId = LocalOfflineRepository.OFFLINE_USER_ID,
+      isLocalOfflineMode = true,
+      networkMonitor = NetworkMonitor(context),
+    )
+
+    try {
+      val dao = db.localInventoryDao()
+      runBlocking {
+        dao.insertItem(
+          LocalStockItemEntity(
+            id = "raw_seed",
+            name = "Beras",
+            sku = "BRS-01",
+            quantity = 5L,
+            extraKg = 0.0,
+            minStock = 1L,
+            price = 250_000L,
+            notes = "",
+            createdAtMillis = 1_700_000_000_000L,
+            updatedAtMillis = 1_700_000_000_000L,
+          )
+        )
+      }
+      val restorationTester = StateRestorationTester(composeTestRule)
+      restorationTester.setContent {
+        StokKuTheme(themeMode = ThemeMode.LIGHT) {
+          StokKuApp(
+            user = null,
+            isLocalOfflineMode = true,
+            viewModel = viewModel,
+            settings = AppSettings(themeMode = ThemeMode.LIGHT),
+            onSetThemeMode = {},
+            onSetDynamicColor = {},
+            onSetDefaultMinStock = {},
+            onSetShowLowStockAlerts = {},
+            onSetConfirmBeforeDelete = {},
+            onSetUseSackUnit = {},
+            onSetSackWeightKg = {},
+            onUpdateProfile = { _, _, _, _, _ -> },
+            onSwitchToCloudSignIn = {},
+          )
+        }
+      }
+
+      composeTestRule.waitUntil(timeoutMillis = 5_000L) {
+        viewModel.itemsState.value is UiState.Success
+      }
+      composeTestRule.waitForIdle()
+
+      // 1. Open Catalog -> Add New Item sheet and type into multiple fields
+      composeTestRule.onNodeWithTag("tab_catalog").performClick()
+      composeTestRule.waitForIdle()
+      composeTestRule.onNodeWithTag("catalog_add_item_button").performScrollTo().performClick()
+      composeTestRule.waitForIdle()
+
+      composeTestRule.onNodeWithTag("item_name_input").performTextReplacement("Tepung Terigu")
+      composeTestRule.onNodeWithTag("item_sku_input").performTextReplacement("TPG-099")
+      composeTestRule.onNodeWithTag("item_notes_input").performScrollTo().performTextReplacement("Catatan sebelum rotasi")
+      composeTestRule.waitForIdle()
+
+      // Simulate Activity recreation / screen rotation
+      restorationTester.emulateSavedInstanceStateRestore()
+      composeTestRule.waitForIdle()
+
+      // Verify sheet is still open and all typed text survived intact
+      composeTestRule.onNodeWithTag("item_name_input").assertIsDisplayed().assertTextContains("Tepung Terigu")
+      composeTestRule.onNodeWithTag("item_sku_input").assertTextContains("TPG-099")
+      composeTestRule.onNodeWithTag("item_notes_input").performScrollTo().assertTextContains("Catatan sebelum rotasi")
+    } finally {
+      db.close()
+    }
+  }
+
+  @Test
+  fun `typed input in production sheet survives configuration rotation restore`() {
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    val db = Room.inMemoryDatabaseBuilder(context, StokKuDatabase::class.java)
+      .allowMainThreadQueries()
+      .build()
+    val viewModel = InventoryViewModel(
+      repository = LocalOfflineRepository(db.localInventoryDao()),
+      currentUserId = LocalOfflineRepository.OFFLINE_USER_ID,
+      isLocalOfflineMode = true,
+      networkMonitor = NetworkMonitor(context),
+    )
+
+    try {
+      val restorationTester = StateRestorationTester(composeTestRule)
+      restorationTester.setContent {
+        StokKuTheme(themeMode = ThemeMode.LIGHT) {
+          StokKuApp(
+            user = null,
+            isLocalOfflineMode = true,
+            viewModel = viewModel,
+            settings = AppSettings(themeMode = ThemeMode.LIGHT),
+            onSetThemeMode = {},
+            onSetDynamicColor = {},
+            onSetDefaultMinStock = {},
+            onSetShowLowStockAlerts = {},
+            onSetConfirmBeforeDelete = {},
+            onSetUseSackUnit = {},
+            onSetSackWeightKg = {},
+            onUpdateProfile = { _, _, _, _, _ -> },
+            onSwitchToCloudSignIn = {},
+          )
+        }
+      }
+
+      composeTestRule.waitUntil(timeoutMillis = 5_000L) {
+        viewModel.itemsState.value is UiState.Success
+      }
+      composeTestRule.waitForIdle()
+      composeTestRule.onNodeWithTag("tab_production").performClick()
+      composeTestRule.waitForIdle()
+      composeTestRule.onNodeWithTag("add_finished_good_button").performScrollTo().performClick()
+      composeTestRule.waitForIdle()
+
+      composeTestRule.onNodeWithTag("production_new_name_input").performTextReplacement("Gula Halus")
+      composeTestRule.onNodeWithTag("production_new_price_input").performTextReplacement("19500")
+      composeTestRule.waitForIdle()
+
+      restorationTester.emulateSavedInstanceStateRestore()
+      composeTestRule.waitForIdle()
+
+      composeTestRule.onNodeWithTag("production_new_name_input").assertIsDisplayed().assertTextContains("Gula Halus")
+      composeTestRule.onNodeWithTag("production_new_price_input").assertTextContains("19500")
+    } finally {
+      db.close()
+    }
+  }
+
+  @Test
+  fun `typed input in profile edit sheet survives configuration rotation restore`() {
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    val db = Room.inMemoryDatabaseBuilder(context, StokKuDatabase::class.java)
+      .allowMainThreadQueries()
+      .build()
+    val viewModel = InventoryViewModel(
+      repository = LocalOfflineRepository(db.localInventoryDao()),
+      currentUserId = LocalOfflineRepository.OFFLINE_USER_ID,
+      isLocalOfflineMode = true,
+      networkMonitor = NetworkMonitor(context),
+    )
+
+    try {
+      val restorationTester = StateRestorationTester(composeTestRule)
+      restorationTester.setContent {
+        StokKuTheme(themeMode = ThemeMode.LIGHT) {
+          StokKuApp(
+            user = null,
+            isLocalOfflineMode = true,
+            viewModel = viewModel,
+            settings = AppSettings(themeMode = ThemeMode.LIGHT),
+            onSetThemeMode = {},
+            onSetDynamicColor = {},
+            onSetDefaultMinStock = {},
+            onSetShowLowStockAlerts = {},
+            onSetConfirmBeforeDelete = {},
+            onSetUseSackUnit = {},
+            onSetSackWeightKg = {},
+            onUpdateProfile = { _, _, _, _, _ -> },
+            onSwitchToCloudSignIn = {},
+          )
+        }
+      }
+
+      composeTestRule.waitForIdle()
+
+      composeTestRule.onNodeWithTag("tab_profile").performClick()
+      composeTestRule.waitForIdle()
+      composeTestRule.onNodeWithTag("edit_profile_button").performClick()
+      composeTestRule.waitForIdle()
+
+      composeTestRule.onNodeWithTag("profile_owner_name_input").performTextReplacement("Siti Rahmawati")
+      composeTestRule.onNodeWithTag("profile_business_name_input").performTextReplacement("Toko Berkah Jaya")
+      composeTestRule.waitForIdle()
+
+      restorationTester.emulateSavedInstanceStateRestore()
+      composeTestRule.waitForIdle()
+
+      composeTestRule.onNodeWithTag("profile_owner_name_input").assertIsDisplayed().assertTextContains("Siti Rahmawati")
+      composeTestRule.onNodeWithTag("profile_business_name_input").assertTextContains("Toko Berkah Jaya")
+    } finally {
+      db.close()
+    }
+  }
+
+  @Test
+  fun `DashboardDaySummaryCard displays total expenses including raw material capital and manual expenses`() {
+    val todayKey = todayCalendarDayKey()
+    val todayTs = Timestamp.now()
+
+    val rawItem = StockItem(
+      id = "raw_beras",
+      name = "Beras",
+      sku = "BRS-01",
+      quantity = 9L,
+      extraKg = 0.0,
+      minStock = 2L,
+      price = 250_000L, // Rp 10.000/kg at 25 kg/sak
+      notes = "",
+    )
+    val movement = StockMovement(
+      id = "mov_1",
+      itemId = "raw_beras",
+      itemName = "Beras",
+      type = MovementType.OUT.name,
+      delta = -1L,
+      previousQty = 10L,
+      newQty = 9L,
+      note = "Produksi [-25 kg bahan baku]",
+      createdAt = todayTs,
+    )
+    val expense = ExpenseRecord(
+      id = "exp_1",
+      title = "Bensin",
+      amount = 35_000L,
+      note = "Kirim",
+      createdAt = todayTs,
+    )
+
+    composeTestRule.setContent {
+      StokKuTheme(themeMode = ThemeMode.LIGHT) {
+        DashboardScreen(
+          userName = "Budi",
+          itemsState = UiState.Success(listOf(rawItem)),
+          movementsState = UiState.Success(listOf(movement)),
+          expensesState = UiState.Success(listOf(expense)),
+          summary = InventorySummary(totalProducts = 1, totalUnits = 9L, totalValue = 2_250_000L),
+          onAddNewItem = {},
+          onOpenCatalogLowStock = {},
+          onOpenHistory = {},
+          onQuickRestock = {},
+          onOpenItemDetail = {},
+          selectedDayKey = todayKey,
+          onSelectDayKey = {},
+        )
+      }
+    }
+
+    composeTestRule.waitForIdle()
+    val tile = composeTestRule
+      .onNodeWithTag("dashboard_summary_total_expenses_tile")
+      .performScrollTo()
+    tile.assertTextContains("Total Pengeluaran")
+    tile.assertTextContains(formatRupiah(285_000L))
+    tile.assertTextContains("Modal ${formatRupiah(250_000L)} + Biaya ${formatRupiah(35_000L)}")
   }
 }
